@@ -1,6 +1,7 @@
 # 个人笔记 RAG 检索系统
 
-> 31 篇工程笔记 / 167,966 字符 / 531 块，5 层架构，纯 HTTP 调模型，**带可复现的检索评测与消融**。
+> 31 篇个人工程笔记 + 17 篇版本固定官方资料 / 809,137 字符 / 2,311 块（个人笔记单独口径为 531 块），
+> 5 层架构，纯 HTTP 调模型，**带可复现的检索评测与消融**。
 
 一句话定位：这不是一个"我搭了个 RAG"的 demo，而是一个**能证伪自己的检索实验平台** ——
 下面每条结论都有对应的跑批脚本、落盘结果和重跑次数。
@@ -110,7 +111,14 @@ $KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py
 `kb_corpus/official/`。官方资料加入后，必须重新建索引并重新解析 gold chunk；README 中现有
 60 题结果仍严格对应 31 篇个人笔记，不能与混合语料结果混报。
 
-混合语料使用独立配置 `configs/official_mix.json`，不会覆盖原来的 `notes_v2.json`：
+> 口径现状（2026-11-22）：`docs_dir=kb_corpus` 的 glob 是递归的，`official/` 就在这个目录下，
+> 所以 `configs/v2_tier1.json` 现在实际构建的是 **48 篇 / 2,311 块**的混合索引，
+> `kb_store/notes_v2.json` 也已经是这一版。531 块那一版只能用不含 `official/` 的临时快照重建；
+> 上表 0.833/0.667/0.589 等数字属于 531 块口径，不与下面的混合语料数字横比。
+
+混合语料也有独立索引 `configs/official_mix.json`（`kb_name` 不同，索引文件分开保存）。
+注意：自 2026-11-18 `official/` 落入 `kb_corpus/` 之后，它与 `v2_tier1.json` 的**语料已相同**，
+两者只差持久化文件名，跑分组实验时不要当成两个语料口径：
 
 ```bash
 python loader.py --config configs/official_mix.json
@@ -242,9 +250,14 @@ python tests/test_official_corpus.py # catalog、MDX 清洗、manifest（mock �
 | 配置 | hit@10 | 最终 hit@3 | MRR@3 | 跨文档全目标覆盖 | P50(s) |
 |---|---:|---:|---:|---:|---:|
 | official mix + BM25 | 0.633 | 0.467 | 0.375 | 0.059 | 0.001 |
+| official mix + 向量 + rerank | 0.633 | 0.517 | 0.458 | 0.176 | 0.809 |
 | official mix + hybrid + rerank | 0.667 | 0.567 | 0.483 | 0.235 | 0.811 |
 
-结果文件为 `eval/results/official_mix_bm25_v2.csv` 与 `eval/results/official_mix_hybrid_v2.csv`。
+结果文件为 `eval/results/official_mix_bm25_v2.csv`、`official_mix_hybrid_v2.csv` 与
+`eval/results/mixed_r10_t3.csv`（后者 2026-11-22 跑：配置 `--config configs/v2_tier1.json`，
+向量召回叠加 rerank，同 48 篇语料；汇总行 tag `mixed_r10_t3`）。同一语料上三者的关系是
+向量 → hybrid 提升 hit@3 `0.517→0.567`、覆盖 `0.176→0.235`，与 31 篇语料上的方向一致，
+即小候选池下 BM25 补硬词的收益可以迁移到官方长文语料。
 这不是“官方资料无效”的结论：当前 gold/query 分布仍按个人笔记设计，官方长文增加了同主题候选，
 会改变排名并制造干扰。后续应单独补官方资料题目、按来源分层标注，再比较混合检索；上述数字只作为
 首轮混合语料基线，不与 31 篇个人笔记的旧结果直接混报。
