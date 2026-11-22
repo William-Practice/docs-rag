@@ -1,0 +1,467 @@
+{
+  "_comment": "官方资料评测集（24 题 = 20 单目标 + 4 多目标）：gold 只落在 kb_corpus/official/ 的 17 篇官方文档里，用于回答“换成官方长文后检索能力如何”。与 eval_set_v2.json（个人笔记 60 题）不能混算，两者语料分布不同。标注方式与 60 题一致：section ∧ anchors（∧ source）机械解析，由 resolve_gold.py 生成 gold。",
+  "_schema": {
+    "single": "section + anchors + source → gold[]",
+    "multi": "targets[{section, anchors, source}] → _gold_groups[] / gold[]",
+    "指标口径": "hit@k / MRR / 跨文档全目标覆盖，与 eval_set_v2 相同"
+  },
+  "questions": [
+    {
+      "id": 1,
+      "category": "colloquial",
+      "question": "Kafka 为什么敢把消息直接放在文件系统上，不怕读写慢吗",
+      "section": "Persistence",
+      "anchors": [
+        "filesystem"
+      ],
+      "source": "kafka-design",
+      "gold": [
+        1077
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 2,
+      "category": "term",
+      "question": "Kafka 的消费者到底是拉还是推",
+      "section": "Push vs. pull",
+      "anchors": [
+        "pull data from brokers"
+      ],
+      "source": "kafka-design",
+      "gold": [
+        1118
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 3,
+      "category": "term",
+      "question": "Kafka 里 consumer position 到底指什么",
+      "section": "Consumer Position",
+      "anchors": [
+        "position"
+      ],
+      "source": "kafka-design",
+      "gold": [
+        1127,
+        1133
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 4,
+      "category": "colloquial",
+      "question": "Kafka 怎么给已有 topic 加分区或删 topic",
+      "section": "Adding and removing topics",
+      "anchors": [
+        "partitions"
+      ],
+      "source": "kafka-basic-operations",
+      "gold": [
+        929,
+        931,
+        932
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 5,
+      "category": "colloquial",
+      "question": "Kafka broker 优雅关闭的正确顺序是什么",
+      "section": "Graceful shutdown",
+      "anchors": [
+        "shutdown"
+      ],
+      "source": "kafka-basic-operations",
+      "gold": [
+        948,
+        950,
+        951
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 6,
+      "category": "colloquial",
+      "question": "怎么查看某个消费组的消费位置",
+      "section": "Checking consumer position",
+      "anchors": [
+        "offset"
+      ],
+      "source": "kafka-basic-operations",
+      "gold": [
+        961
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 7,
+      "category": "colloquial",
+      "question": "Kafka 怎么做跨机架的副本均衡",
+      "section": "Balancing replicas across racks",
+      "anchors": [
+        "rack awareness"
+      ],
+      "source": "kafka-basic-operations",
+      "gold": [
+        955
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 8,
+      "category": "colloquial",
+      "question": "Spark 结构化流里迟到数据怎么处理，watermark 起什么作用",
+      "section": "Handling Late Data and Watermarking",
+      "anchors": [
+        "watermark",
+        "late data"
+      ],
+      "source": "spark-structured-streaming",
+      "gold": [
+        1535,
+        1537,
+        1538
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 9,
+      "category": "term",
+      "question": "Spark 结构化流有哪几种时间窗口",
+      "section": "Types of time windows",
+      "anchors": [
+        "tumbling",
+        "sliding"
+      ],
+      "source": "spark-structured-streaming",
+      "gold": [
+        1550,
+        1551
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 10,
+      "category": "term",
+      "question": "Spark 结构化流支持哪些输入源",
+      "section": "Input Sources",
+      "anchors": [
+        "file source"
+      ],
+      "source": "spark-structured-streaming",
+      "gold": [
+        1482,
+        1487
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 11,
+      "category": "term",
+      "question": "spark-submit 的 master 地址可以写成哪些形式",
+      "section": "Master URLs",
+      "anchors": [
+        "master"
+      ],
+      "source": "spark-submit",
+      "gold": [
+        1815,
+        1817,
+        1818
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 12,
+      "category": "colloquial",
+      "question": "Spark 读 Hive 表时怎么指定存储格式",
+      "section": "Specifying storage format for Hive",
+      "anchors": [
+        "input format"
+      ],
+      "source": "spark-hive-tables",
+      "gold": [
+        1316,
+        1318
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 13,
+      "category": "term",
+      "question": "Spark 通过 JDBC 读大表时 fetchsize 有什么用",
+      "section": "Data Source Option",
+      "anchors": [
+        "fetchsize"
+      ],
+      "source": "spark-jdbc",
+      "gold": [
+        1353
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 14,
+      "category": "colloquial",
+      "question": "ZooKeeper 单机模式怎么启动",
+      "section": "Standalone Operation",
+      "anchors": [
+        "standalone"
+      ],
+      "source": "zookeeper-started",
+      "gold": [
+        2223,
+        2227
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 15,
+      "category": "colloquial",
+      "question": "ZooKeeper 生产环境为什么不能用单机模式",
+      "section": "Running Replicated ZooKeeper",
+      "anchors": [
+        "replicated"
+      ],
+      "source": "zookeeper-started",
+      "gold": [
+        2237
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 16,
+      "category": "colloquial",
+      "question": "ZooKeeper 的数据快照和事务日志存在哪",
+      "section": "Managing ZooKeeper Storage",
+      "anchors": [
+        "dataDir"
+      ],
+      "source": "zookeeper-started",
+      "gold": [
+        2228
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 17,
+      "category": "colloquial",
+      "question": "Flink 并行流里的 watermark 怎么传播",
+      "section": "Watermarks in Parallel Streams",
+      "anchors": [
+        "watermark"
+      ],
+      "source": "flink-event-time",
+      "gold": [
+        584,
+        585,
+        586
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 18,
+      "category": "colloquial",
+      "question": "Flink 怎么处理超过 watermark 才到的迟到数据",
+      "section": "Lateness",
+      "anchors": [
+        "late"
+      ],
+      "source": "flink-event-time",
+      "gold": [
+        587,
+        589
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 19,
+      "category": "term",
+      "question": "MCP 协议用什么传输和消息格式",
+      "section": "Key Details",
+      "anchors": [
+        "json-rpc"
+      ],
+      "source": "mcp-specification",
+      "gold": [
+        1290
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 20,
+      "category": "term",
+      "question": "Flink 的 SQL 动态表是什么概念",
+      "section": "Dynamic Tables",
+      "anchors": [
+        "dynamic table"
+      ],
+      "source": "flink-dynamic-tables",
+      "gold": [
+        560
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 21,
+      "category": "multi",
+      "question": "Kafka 的消费位置是消费者自己维护还是集群维护，运维时又该看什么命令",
+      "targets": [
+        {
+          "section": "Consumer Position",
+          "anchors": [
+            "position"
+          ],
+          "source": "kafka-design"
+        },
+        {
+          "section": "Checking consumer position",
+          "anchors": [
+            "offset"
+          ],
+          "source": "kafka-basic-operations"
+        }
+      ],
+      "_gold_groups": [
+        [
+          1127,
+          1133
+        ],
+        [
+          961
+        ]
+      ],
+      "gold": [
+        961,
+        1127,
+        1133
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 22,
+      "category": "multi",
+      "question": "Spark 结构化流的 watermark 和 Flink 的 watermark 各解决什么问题",
+      "targets": [
+        {
+          "section": "Handling Late Data and Watermarking",
+          "anchors": [
+            "watermark",
+            "late data"
+          ],
+          "source": "spark-structured-streaming"
+        },
+        {
+          "section": "Watermarks in Parallel Streams",
+          "anchors": [
+            "watermark"
+          ],
+          "source": "flink-event-time"
+        }
+      ],
+      "_gold_groups": [
+        [
+          1535,
+          1537,
+          1538
+        ],
+        [
+          584,
+          585,
+          586
+        ]
+      ],
+      "gold": [
+        584,
+        585,
+        586,
+        1535,
+        1537,
+        1538
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 23,
+      "category": "multi",
+      "question": "Kafka 加分区要注意什么，加完怎么让副本重新均衡",
+      "targets": [
+        {
+          "section": "Adding and removing topics",
+          "anchors": [
+            "partitions"
+          ],
+          "source": "kafka-basic-operations"
+        },
+        {
+          "section": "Balancing leadership",
+          "anchors": [
+            "leader"
+          ],
+          "source": "kafka-basic-operations"
+        }
+      ],
+      "_gold_groups": [
+        [
+          929,
+          931,
+          932
+        ],
+        [
+          952,
+          953,
+          954
+        ]
+      ],
+      "gold": [
+        929,
+        931,
+        932,
+        952,
+        953,
+        954
+      ],
+      "gold_status": "ok"
+    },
+    {
+      "id": 24,
+      "category": "multi",
+      "question": "ZooKeeper 单机怎么起，生产环境为什么必须做成集群",
+      "targets": [
+        {
+          "section": "Standalone Operation",
+          "anchors": [
+            "standalone"
+          ],
+          "source": "zookeeper-started"
+        },
+        {
+          "section": "Running Replicated ZooKeeper",
+          "anchors": [
+            "replicated"
+          ],
+          "source": "zookeeper-started"
+        }
+      ],
+      "_gold_groups": [
+        [
+          2223,
+          2227
+        ],
+        [
+          2237
+        ]
+      ],
+      "gold": [
+        2223,
+        2227,
+        2237
+      ],
+      "gold_status": "ok"
+    }
+  ],
+  "_resolved_at": "2026-11-22 13:55:46",
+  "_corpus_fp": "c9b3505368e65054"
+}
