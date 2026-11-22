@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "description": "官方文档冻结清单。使用官方仓库已发布 tag 或官方版本文档站，不跟踪 main/master。",
+    "license_note": "Apache 项目为 Apache-2.0；MCP 为 MIT；PEFT 为 Apache-2.0。正文只落本机 kb_corpus/official/，仓库仅保留来源与哈希。"
+  },
+  "sources": [
+    {
+      "id": "kafka-design",
+      "topic": "kafka",
+      "title": "Kafka Design",
+      "project": "Apache Kafka",
+      "revision": "4.4.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/kafka/4.4.0/docs/design/design.md"
+    },
+    {
+      "id": "kafka-basic-operations",
+      "topic": "kafka",
+      "title": "Basic Kafka Operations",
+      "project": "Apache Kafka",
+      "revision": "4.4.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/kafka/4.4.0/docs/operations/basic-kafka-operations.md"
+    },
+    {
+      "id": "flink-stateful-stream-processing",
+      "topic": "flink",
+      "title": "Stateful Stream Processing",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/concepts/stateful-stream-processing.md"
+    },
+    {
+      "id": "flink-event-time",
+      "topic": "flink",
+      "title": "Timely Stream Processing",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/concepts/time.md"
+    },
+    {
+      "id": "flink-dynamic-tables",
+      "topic": "flink",
+      "title": "Dynamic Tables",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/dev/table/concepts/dynamic_tables.md"
+    },
+    {
+      "id": "flink-configuration",
+      "topic": "flink",
+      "title": "Flink Configuration",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/deployment/config.md"
+    },
+    {
+      "id": "spark-submit",
+      "topic": "spark",
+      "title": "Submitting Applications",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/submitting-applications.md"
+    },
+    {
+      "id": "spark-jdbc",
+      "topic": "spark",
+      "title": "JDBC Data Source",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/sql-data-sources-jdbc.md"
+    },
+    {
+      "id": "spark-hive-tables",
+      "topic": "spark",
+      "title": "Hive Tables",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/sql-data-sources-hive-tables.md"
+    },
+    {
+      "id": "spark-structured-streaming",
+      "topic": "spark",
+      "title": "Structured Streaming Programming Guide",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://spark.apache.org/docs/4.3.0/streaming/apis-on-dataframes-and-datasets.html"
+    },
+    {
+      "id": "hadoop-cluster-setup",
+      "topic": "hadoop",
+      "title": "Cluster Setup",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-common/ClusterSetup.html"
+    },
+    {
+      "id": "hadoop-single-cluster",
+      "topic": "hadoop",
+      "title": "Single Node Setup",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-common/SingleCluster.html"
+    },
+    {
+      "id": "hadoop-mapreduce-tutorial",
+      "topic": "hadoop",
+      "title": "MapReduce Tutorial",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-mapreduce-client/hadoop-mapreduce-client-core/MapReduceTutorial.html"
+    },
+    {
+      "id": "zookeeper-admin",
+      "topic": "zookeeper",
+      "title": "ZooKeeper Administrator's Guide",
+      "project": "Apache ZooKeeper",
+      "revision": "release-3.9.7",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://zookeeper.apache.org/doc/r3.9.7/zookeeperAdmin.html"
+    },
+    {
+      "id": "zookeeper-started",
+      "topic": "zookeeper",
+      "title": "Getting Started with ZooKeeper",
+      "project": "Apache ZooKeeper",
+      "revision": "release-3.9.7",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://zookeeper.apache.org/doc/r3.9.7/zookeeperStarted.html"
+    },
+    {
+      "id": "mcp-specification",
+      "topic": "llm-dev",
+      "title": "Model Context Protocol Specification",
+      "project": "Model Context Protocol",
+      "revision": "2026-07-28",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/2026-07-28/docs/specification/2026-07-28/index.mdx"
+    },
+    {
+      "id": "peft-lora",
+      "topic": "llm-dev",
+      "title": "PEFT LoRA Reference",
+      "project": "Hugging Face PEFT",
+      "revision": "v0.18.1",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/huggingface/peft/v0.18.1/docs/source/package_reference/lora.md"
+    }
+  ]
+}

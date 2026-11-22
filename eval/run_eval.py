@@ -59,9 +59,9 @@ def main():
     rw_mode = "off" if args.no_rewrite else (args.rewrite_mode or cfg.rewrite_mode)
 
     from loader import build_index
-    from retriever import search, recall_multi, _rerank
+    from retriever import recall, recall_multi, _rerank
     from generator import rewrite_query, missing_terms, decompose_query
-    from embedding_utils import embed, cosine_similarity
+    from embedding_utils import embed
 
     kb = build_index(cfg, verbose=False)
     chunks = kb["chunks"]
@@ -74,7 +74,7 @@ def main():
 
     print(f"配置 tag={args.tag}  chunk={cfg.chunk_size} recall_k={cfg.recall_k} "
           f"top_n={top_n} rerank={'off' if args.no_rerank else 'on'} "
-          f"rewrite={rw_mode}")
+          f"rewrite={rw_mode} retrieval={cfg.retrieval_mode}")
     print(f"索引 {len(chunks)} 块 / 题目 {len(qs)} 道\n")
 
     rows, lat = [], {"rewrite": [], "decompose": [], "embed": [], "scan": [], "rerank": [], "total": []}
@@ -106,19 +106,16 @@ def main():
             recalled = recall_multi(subs, kb, recall_k=cfg.recall_k, cfg=cfg)
             lat["scan"].append(time.perf_counter() - t)
         else:
+            # BM25 不需要 query embedding；hybrid/vector 则把 embedding 与本地扫描分开计时。
+            qvec = None
+            if cfg.retrieval_mode != "bm25":
+                t = time.perf_counter()
+                qvec = embed(query)
+                lat["embed"].append(time.perf_counter() - t)
+            else:
+                lat["embed"].append(0.0)
             t = time.perf_counter()
-            qvec = embed(query)
-            lat["embed"].append(time.perf_counter() - t)
-
-            t = time.perf_counter()
-            scored = [(idx, cosine_similarity(qvec, c["vec"])) for idx, c in enumerate(chunks)]
-            scored.sort(key=lambda x: x[1], reverse=True)
-            recalled = []
-            for rank, (idx, s) in enumerate(scored[:cfg.recall_k], 1):
-                ch = dict(chunks[idx])
-                ch["score"] = round(s, 4)
-                ch["recall_rank"] = rank
-                recalled.append(ch)
+            recalled = recall(query, kb, recall_k=cfg.recall_k, cfg=cfg, q_vec=qvec)
             lat["scan"].append(time.perf_counter() - t)
 
         t = time.perf_counter()

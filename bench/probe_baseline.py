@@ -78,7 +78,7 @@ def main():
 
     print("═" * 62)
     print(f"基线探针  chunk={cfg.chunk_size} overlap={cfg.chunk_overlap} "
-          f"recall_k={cfg.recall_k} top_n={cfg.rerank_top_n}")
+          f"recall_k={cfg.recall_k} top_n={cfg.rerank_top_n} retrieval={cfg.retrieval_mode}")
     print(f"模型      embed={cfg.embed_model} rerank={cfg.rerank_model} llm={cfg.llm_model}")
     print(f"模式      {'dry-run（仅本地）' if args.dry_run else '全链路'}")
     print("═" * 62)
@@ -97,41 +97,50 @@ def main():
         print(f"[{i}/{len(queries)}] {q}")
 
         if args.dry_run:
-            # 本地向量扫描：用已有 chunk 向量代替 query 向量，只量扫描开销
-            from embedding_utils import search_with_vectors
-            qvec = chunks[0]["vec"]
-            cands = [(c["text"], c["vec"]) for c in chunks]
+            # 只量本地召回开销；BM25 不需要构造 query 向量。
+            from retriever import recall
+            if cfg.retrieval_mode == "bm25":
+                local_recall = lambda: recall(q, kb, recall_k=cfg.recall_k, cfg=cfg)
+            else:
+                from embedding_utils import search_with_vectors
+                qvec = chunks[0]["vec"]
+                cands = [(c["text"], c["vec"]) for c in chunks]
+                local_recall = lambda: search_with_vectors(qvec, cands, top_n=cfg.recall_k)
             for _ in range(3):  # 预热
-                search_with_vectors(qvec, cands, top_n=cfg.recall_k)
+                local_recall()
             ts = []
             for _ in range(10):
                 t = time.perf_counter()
-                search_with_vectors(qvec, cands, top_n=cfg.recall_k)
+                local_recall()
                 ts.append(time.perf_counter() - t)
-            row["vector_scan"] = round(statistics.median(ts), 4)
-            print(f"   本地向量扫描  中位 {row['vector_scan']*1000:.1f} ms")
+            phase = "bm25_scan" if cfg.retrieval_mode == "bm25" else "vector_scan"
+            row[phase] = round(statistics.median(ts), 4)
+            print(f"   本地{(' BM25' if cfg.retrieval_mode == 'bm25' else '向量')}扫描  "
+                  f"中位 {row[phase]*1000:.1f} ms")
         else:
             from generator import rewrite_query, answer
             from retriever import _rerank
-            from embedding_utils import embed, search_with_vectors
+            from retriever import recall
 
             t = time.perf_counter()
             rewritten = rewrite_query(q, cfg=cfg)
             row["rewrite"] = round(time.perf_counter() - t, 4)
 
+            qvec = None
+            if cfg.retrieval_mode != "bm25":
+                from embedding_utils import embed
+                t = time.perf_counter()
+                qvec = embed(rewritten)
+                row["query_embed"] = round(time.perf_counter() - t, 4)
+            else:
+                row["query_embed"] = 0.0
             t = time.perf_counter()
-            qvec = embed(rewritten)
-            row["query_embed"] = round(time.perf_counter() - t, 4)
+            recalled = recall(rewritten, kb, recall_k=cfg.recall_k, cfg=cfg, q_vec=qvec)
+            phase = "bm25_scan" if cfg.retrieval_mode == "bm25" else "vector_scan"
+            row[phase] = round(time.perf_counter() - t, 4)
 
-            cands = [(c["text"], c["vec"]) for c in chunks]
             t = time.perf_counter()
-            recalled = search_with_vectors(qvec, cands, top_n=cfg.recall_k)
-            row["vector_scan"] = round(time.perf_counter() - t, 4)
-
-            text_to_chunk = {c["text"]: c for c in chunks}
-            cand_chunks = [dict(text_to_chunk[txt]) for txt, _ in recalled]
-            t = time.perf_counter()
-            top = _rerank(rewritten, cand_chunks, cfg=cfg)
+            top = _rerank(rewritten, recalled, cfg=cfg)
             row["rerank"] = round(time.perf_counter() - t, 4)
 
             t = time.perf_counter()
@@ -140,17 +149,17 @@ def main():
             row["answer_chars"] = len(ans)
 
             row["total"] = round(sum(row.get(k, 0) for k in
-                                     ("rewrite", "query_embed", "vector_scan",
+                                     ("rewrite", "query_embed", "vector_scan", "bm25_scan",
                                       "rerank", "generate")), 4)
             print(f"   rewrite {row['rewrite']*1000:6.0f} ms | embed {row['query_embed']*1000:6.0f} ms | "
-                  f"scan {row['vector_scan']*1000:6.1f} ms")
+                  f"scan {row.get('vector_scan', row.get('bm25_scan', 0))*1000:6.1f} ms")
             print(f"   rerank  {row['rerank']*1000:6.0f} ms | gen   {row['generate']*1000:6.0f} ms | "
                   f"合计 {row['total']*1000:6.0f} ms")
 
         rows.append(row)
 
     # ── 汇总 ──
-    phases = ["rewrite", "query_embed", "vector_scan", "rerank", "generate", "total"]
+    phases = ["rewrite", "query_embed", "vector_scan", "bm25_scan", "rerank", "generate", "total"]
     summary = {ph: _stats([r[ph] for r in rows if ph in r]) for ph in phases}
     summary = {k: v for k, v in summary.items() if v}
 

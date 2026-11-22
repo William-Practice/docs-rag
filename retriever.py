@@ -1,5 +1,5 @@
 """
-retriever.py — ③ 检索层：向量召回 TopK → Rerank 精排 TopN
+retriever.py — ③ 检索层：BM25 / 向量召回 → RRF（可选）→ Rerank 精排
 
 P1 改造（2026-11-08）
 ① 全程用 **chunk 下标** 传递，不再拿 text 当字典键
@@ -12,13 +12,157 @@ P1 改造（2026-11-08）
 """
 
 import json
+import math
 import re
 import urllib.request
 import warnings
+from collections import Counter, defaultdict
 
 from config import *                      # RERANK_URL / LLM_API_KEY / 旧常量名
 from config import DEFAULT_CONFIG, RAGConfig
 from embedding_utils import embed, cosine_similarity
+
+
+# 不引入 jieba 等运行时依赖：ASCII 技术标识符按整体匹配，中文同时保留
+# 单字和相邻二元组。这样 "mapred-site.xml"、"--to-earliest"、"动态表"
+# 这类 BM25 擅长的硬词都不会被向量模型的近义改写掩盖。
+_TOKEN_RE = re.compile(r"[A-Za-z0-9_./:@+-]+|[\u4e00-\u9fff]+")
+
+
+def _tokenize(text: str) -> list[str]:
+    tokens: list[str] = []
+    for part in _TOKEN_RE.findall(text or ""):
+        if part[0] >= "\u4e00" and part[0] <= "\u9fff":
+            chars = list(part)
+            tokens.extend(chars)
+            tokens.extend("".join(chars[i:i + 2]) for i in range(len(chars) - 1))
+        else:
+            token = part.lower()
+            tokens.append(token)
+            # Markdown 表格里常把文件名写成绝对路径；问题通常只写 basename。
+            # 同时保留完整 token，避免损失精确路径查询能力。
+            if "/" in token:
+                tokens.extend(piece for piece in token.split("/") if len(piece) > 1)
+            # 配置键通常是 dotted identifier（mapreduce.framework.name），而问题
+            # 常只提其中的实体名；保留完整键并补组件，IDF 会压低通用组件的权重。
+            if any(sep in token for sep in (".", ":", "@")):
+                tokens.extend(piece for piece in re.split(r"[.:@]+", token) if len(piece) > 1)
+    return tokens
+
+
+class _BM25Index:
+    """内存 BM25 索引；索引从 kb 的文本懒构建，不写入持久化 JSON。"""
+
+    def __init__(self, chunks: list[dict], k1: float = 1.5, b: float = 0.75):
+        self.k1 = k1
+        self.b = b
+        self.tf: list[Counter[str]] = []
+        self.postings: dict[str, list[int]] = defaultdict(list)
+        lengths = []
+        for i, chunk in enumerate(chunks):
+            counts = Counter(_tokenize(chunk.get("text", "")))
+            self.tf.append(counts)
+            lengths.append(sum(counts.values()))
+            for term in counts:
+                self.postings[term].append(i)
+        self.lengths = lengths
+        self.avgdl = (sum(lengths) / len(lengths)) if lengths else 0.0
+        self.doc_count = len(chunks)
+
+        # Robertson/Sparck Jones IDF；log1p 使高频词仍有非负但很小的权重。
+        self.idf = {
+            term: math.log1p((self.doc_count - len(docs) + 0.5) / (len(docs) + 0.5))
+            for term, docs in self.postings.items()
+        }
+
+    def rank(self, query: str, top_n: int) -> list[tuple[int, float]]:
+        if not self.doc_count or top_n <= 0:
+            return []
+        q_terms = set(_tokenize(query))
+        scores: dict[int, float] = defaultdict(float)
+        for term in q_terms:
+            docs = self.postings.get(term)
+            if not docs:
+                continue
+            idf = self.idf[term]
+            for i in docs:
+                tf = self.tf[i][term]
+                norm = 1.0 - self.b + self.b * self.lengths[i] / (self.avgdl or 1.0)
+                scores[i] += idf * (tf * (self.k1 + 1.0)) / (tf + self.k1 * norm)
+
+        # 没命中任何词的文档保持 0 分，但加入排序尾部，保证返回条数契约不变。
+        ranked = sorted(((i, scores.get(i, 0.0)) for i in range(self.doc_count)),
+                        key=lambda x: (-x[1], x[0]))
+        return ranked[:min(top_n, self.doc_count)]
+
+
+_BM25_CACHE: dict[int, tuple[list[dict], _BM25Index]] = {}
+
+
+def _bm25_index(kb: dict) -> _BM25Index:
+    chunks = kb.get("chunks", [])
+    key = id(chunks)
+    cached = _BM25_CACHE.get(key)
+    if cached is None or cached[0] is not chunks:
+        # 用模块缓存而不是把对象塞回 kb，保证调用方仍可直接 json.dump(kb)。
+        cached = (chunks, _BM25Index(chunks))
+        _BM25_CACHE[key] = cached
+    return cached[1]
+
+
+def _vector_rank(query: str, chunks: list[dict], q_vec: list[float] | None = None,
+                 top_n: int | None = None) -> list[tuple[int, float]]:
+    q_vec = embed(query) if q_vec is None else q_vec
+    scored = [(i, cosine_similarity(q_vec, c["vec"])) for i, c in enumerate(chunks)]
+    scored.sort(key=lambda x: (-x[1], x[0]))
+    return scored[:min(top_n, len(scored))] if top_n is not None else scored
+
+
+def _rank_indices(query: str, chunks: list[dict], mode: str = "vector",
+                  top_n: int | None = None, kb: dict | None = None,
+                  q_vec: list[float] | None = None, rrf_k: int = 60) -> list[tuple[int, float]]:
+    """返回 (chunk 下标, 召回分)，供 search 和离线评测共用。"""
+    if mode == "vector":
+        return _vector_rank(query, chunks, q_vec=q_vec, top_n=top_n)
+    if mode == "bm25":
+        if kb is None:
+            kb = {"chunks": chunks}
+        return _bm25_index(kb).rank(query, top_n or len(chunks))
+    if mode != "hybrid":
+        raise ValueError(f"未知 retrieval_mode={mode!r}，可用 vector/bm25/hybrid")
+
+    limit = min(top_n or len(chunks), len(chunks))
+    vector = _vector_rank(query, chunks, q_vec=q_vec, top_n=limit)
+    if kb is None:
+        kb = {"chunks": chunks}
+    sparse = _bm25_index(kb).rank(query, limit)
+    agg: dict[int, float] = defaultdict(float)
+    for rank, (i, _) in enumerate(vector, 1):
+        agg[i] += 1.0 / (rrf_k + rank)
+    for rank, (i, _) in enumerate(sparse, 1):
+        agg[i] += 1.0 / (rrf_k + rank)
+    return sorted(agg.items(), key=lambda x: (-x[1], x[0]))[:limit]
+
+
+def recall(query: str, kb: dict, recall_k: int | None = None,
+          cfg: RAGConfig = DEFAULT_CONFIG, retrieval_mode: str | None = None,
+          q_vec: list[float] | None = None) -> list[dict]:
+    """只做候选召回，不调用 rerank；返回带 recall_rank 的 chunk。"""
+    recall_k = cfg.recall_k if recall_k is None else recall_k
+    chunks = kb.get("chunks", [])
+    if not chunks or recall_k <= 0:
+        return []
+    mode = retrieval_mode or cfg.retrieval_mode
+    scored = _rank_indices(query, chunks, mode=mode, top_n=recall_k,
+                           kb=kb, q_vec=q_vec)
+    recalled = []
+    for rank, (i, score) in enumerate(scored, 1):
+        ch = dict(chunks[i])
+        ch["score"] = round(score, 6 if mode == "hybrid" else 4)
+        ch["recall_rank"] = rank
+        ch["_idx"] = i
+        recalled.append(ch)
+    return recalled
 
 
 def _call_rerank_api(query: str, documents: list[str], top_n: int,
@@ -115,9 +259,10 @@ def _rerank(query: str, chunks: list[dict], top_n: int | None = None,
 
 def search(query: str, kb: dict, recall_k: int | None = None,
            rerank_top_n: int | None = None,
-           cfg: RAGConfig = DEFAULT_CONFIG) -> list[dict]:
+           cfg: RAGConfig = DEFAULT_CONFIG,
+           retrieval_mode: str | None = None) -> list[dict]:
     """
-    检索主流程：向量召回 TopK → Rerank 精排 TopN
+    检索主流程：按 cfg.retrieval_mode 召回 TopK → Rerank 精排 TopN
 
     :param kb: build_index() 返回的 {"chunks": [...]}
     :return: [{chunk_id, source, section, offset, text, score(召回分),
@@ -135,18 +280,9 @@ def search(query: str, kb: dict, recall_k: int | None = None,
             "结果等同于 rerank off。跑消融时这会让 on/off 两组变成同一组。",
             RuntimeWarning, stacklevel=2)
 
-    # ① 向量召回 —— 按下标建结果，不用 text 做键
-    q_vec = embed(query)
-    scored = [(i, cosine_similarity(q_vec, c["vec"])) for i, c in enumerate(chunks)]
-    scored.sort(key=lambda x: x[1], reverse=True)
-
-    recalled = []
-    for rank, (i, score) in enumerate(scored[:recall_k], 1):
-        ch = dict(chunks[i])
-        ch["score"] = round(score, 4)
-        ch["recall_rank"] = rank
-        ch["_idx"] = i
-        recalled.append(ch)
+    # ① 召回：vector / bm25 / hybrid。统一按下标传递，避免重复文本覆盖。
+    recalled = recall(query, kb, recall_k=recall_k, cfg=cfg,
+                      retrieval_mode=retrieval_mode)
 
     # ② Rerank 精排
     return _rerank(query, recalled, top_n=rerank_top_n, cfg=cfg)
@@ -161,14 +297,15 @@ def recall_multi(sub_queries: list[str], kb: dict, recall_k: int | None = None,
         return []
 
     lists: list[list[int]] = []
+    score_by_idx: dict[int, float] = {}
     for sub in sub_queries:
-        qv = embed(sub)
-        scored = sorted(((i, cosine_similarity(qv, c["vec"]))
-                         for i, c in enumerate(chunks)), key=lambda x: -x[1])
-        lists.append([i for i, _ in scored[:recall_k]])
+        scored = _rank_indices(sub, chunks, mode=cfg.retrieval_mode,
+                               top_n=recall_k, kb=kb)
+        lists.append([i for i, _ in scored])
+        score_by_idx.update(dict(scored))
 
     if len(lists) == 1:
-        return [dict(chunks[i], score=1.0, recall_rank=r, _idx=i)
+        return [dict(chunks[i], score=round(score_by_idx[i], 6), recall_rank=r, _idx=i)
                 for r, i in enumerate(lists[0], 1)]
 
     agg: dict[int, float] = {}

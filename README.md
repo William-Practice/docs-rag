@@ -89,6 +89,35 @@
 python tools/make_corpus.py --src ~/notes --dirs kafka flink hadoop spark
 ```
 
+### 官方资料补充（本机快照）
+
+个人笔记不是唯一信息源。为了让检索题同时覆盖“实践笔记”和“规范/参考文档”，仓库新增了
+`configs/official_sources.json`：当前列出 17 个版本固定的官方页面，覆盖 Kafka、Flink、
+Spark、Hadoop、ZooKeeper，以及 MCP 规范和 PEFT LoRA 参考。每条来源都固定到发布 tag 或日期
+版本，禁止跟踪 `main`/`master`；正文只写入被 gitignore 的 `kb_corpus/official/`，不进入公开仓库。
+Spark Structured Streaming 使用 Spark 官方 4.3.0 文档站页面，因为该版本已将指南拆成多个页面。
+
+网络可用时，用下面的命令冻结官方资料并生成哈希清单：
+
+```bash
+KB=/data/Projects/GLMModelsDemo/knowledge_base
+$KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py --validate-only
+$KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py
+```
+
+输出的 `official_corpus.manifest.json` 只包含 URL、revision、原文/规范化文本 sha256、字符数
+和敏感词计数，不包含正文。抓取失败时脚本不会留下半套快照；恢复网络后可用 `--force` 只替换
+`kb_corpus/official/`。官方资料加入后，必须重新建索引并重新解析 gold chunk；README 中现有
+60 题结果仍严格对应 31 篇个人笔记，不能与混合语料结果混报。
+
+混合语料使用独立配置 `configs/official_mix.json`，不会覆盖原来的 `notes_v2.json`：
+
+```bash
+python loader.py --config configs/official_mix.json
+python eval/run_eval.py --config configs/official_mix.json --no-rewrite \
+    --retrieval-mode hybrid --tag official_mix
+```
+
 ---
 
 ## 架构
@@ -96,7 +125,7 @@ python tools/make_corpus.py --src ~/notes --dirs kafka flink hadoop spark
 ```
 ① config.py     参数集中管理（frozen dataclass），支持 --config JSON 与 CLI 单项覆盖
 ② loader.py     加载 → 切分（带 source/section/spans/offset）→ 向量化 → 持久化
-③ retriever.py  向量召回 TopK → rerank 精排 TopN
+③ retriever.py  向量 / BM25 召回 TopK →（可选 RRF 混合）→ rerank 精排 TopN
 ④ generator.py  Query 改写（4 种模式）+ Prompt 拼接 + 生成
 ⑤ api.py        FastAPI：/ask + /health
 ```
@@ -117,8 +146,14 @@ export ZHIPU_API_KEY='你的 key'
 # 1. 建库（需要 kb_corpus/，见上节；已建好则复用）
 python loader.py --config configs/v2_tier1.json
 
-# 2. 评测：20 题，输出 hit@10 / hit@3 / MRR / 分段延迟
+# 2. 评测：60 题，输出 hit@10 / hit@3 / MRR / 分段延迟
 python eval/run_eval.py --config configs/v2_tier1.json --tag baseline
+
+# BM25 只做本地稀疏召回；hybrid 将向量和 BM25 的排名用 RRF 融合
+python eval/run_eval.py --config configs/v2_tier1.json --no-rewrite \
+    --no-rerank --retrieval-mode bm25 --tag bm25
+python eval/run_eval.py --config configs/v2_tier1.json --no-rewrite \
+    --retrieval-mode hybrid --tag hybrid
 
 # 3. 起服务
 python -m uvicorn api:app --port 8000
@@ -126,11 +161,13 @@ curl -X POST localhost:8000/ask -H 'Content-Type: application/json' \
      -d '{"question":"Flink 的 Watermark 解决什么问题？"}'
 ```
 
-**离线自检（不花一分钱额度，38 项断言）：**
+**离线自检（不花一分钱额度，43 项断言）：**
 
 ```bash
 python tests/test_p0_offline.py      # 25 项：切分元信息、语料指纹、索引复用与重建
 python tests/test_p1_retriever.py    # 13 项：重复文本映射、无兜底、短路可见
+python tests/test_bm25_offline.py    # 4 项：BM25 无 embedding、中文 token、RRF
+python tests/test_official_corpus.py # catalog、MDX 清洗、manifest（mock 下载）
 ```
 
 ---
@@ -160,9 +197,9 @@ python tests/test_p1_retriever.py    # 13 项：重复文本映射、无兜底�
 ```
 
 除了 `hit@k`/`MRR`，还报一个更严的指标：**跨文档全目标覆盖**
-—— 17 道跨文档题里，两个证据都进 top-3 的比例。当前只有 **0.235**。
+—— 17 道跨文档题里，两个证据都进 top-3 的比例。原默认向量配置只有 **0.235**。
 
-指标：`hit@10`（向量召回）、`hit@topn`（流水线最终结果）、`MRR@topn`，延迟分段计时。
+指标：`hit@10`（召回候选前 10）、`hit@topn`（流水线最终结果）、`MRR@topn`，延迟分段计时。
 
 **带 LLM 的配置单次数字不可信** —— 同一配置重跑三次得到 `0.80 / 0.85 / 0.85`。
 所有结论都按多次取样给区间。
@@ -184,6 +221,32 @@ python tests/test_p1_retriever.py    # 13 项：重复文本映射、无兜底�
 另有第三次重跑：hit@10=0.833、hit@3=0.667、MRR=0.589、P50=0.724s、P95=0.859s；
 因此表格保留两次代表性运行，不把 LLM/网络抖动抹平。历史 `summary.csv` 行里的
 `rewrite` 字段曾把 `--rewrite-mode off` 记成 1，配置状态以 tag 和运行命令为准。
+
+**BM25 / hybrid 实跑（同一 60 题，2026-11-13）：**
+
+| 配置 | recall_k | top_n | hit@10 | 最终 hit@topn | MRR@topn | P50(s) | P95(s) | 跨文档全目标覆盖 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| hybrid，rewrite off + rerank on | 10 | 3 | 0.850 | 0.717 | 0.622 | 0.735 | 0.844 | 0.353 |
+| hybrid，rewrite off + rerank on | 50 | 8 | 0.850 | 0.933 | 0.715 | 1.420 | 1.551 | 0.706 |
+
+明细保存在 `eval/results/hybrid_r10_t3.csv` 和 `eval/results/hybrid_r50_t8.csv`（目录被 gitignore，
+只作为本机跑批证据）。`r10/t3` 相对原默认配置的跨文档覆盖从 `0.235` 提到 `0.353`；
+放大到 `r50/t8` 后覆盖为 `0.706`，与向量-only 的同口径结果持平，说明这时主要杠杆仍是候选池、最终条数与 rerank。
+
+**官方混合语料首轮实跑（2026-11-17）：**
+
+官方快照为 17 篇 / 641,171 字符；与 31 篇个人笔记合并后为 48 文件 / 809,137 字符 / 2,311 块，
+使用独立索引 `official_mix.json`。在原 60 题（gold 仍主要指向个人笔记）上：
+
+| 配置 | hit@10 | 最终 hit@3 | MRR@3 | 跨文档全目标覆盖 | P50(s) |
+|---|---:|---:|---:|---:|---:|
+| official mix + BM25 | 0.633 | 0.467 | 0.375 | 0.059 | 0.001 |
+| official mix + hybrid + rerank | 0.667 | 0.567 | 0.483 | 0.235 | 0.811 |
+
+结果文件为 `eval/results/official_mix_bm25_v2.csv` 与 `eval/results/official_mix_hybrid_v2.csv`。
+这不是“官方资料无效”的结论：当前 gold/query 分布仍按个人笔记设计，官方长文增加了同主题候选，
+会改变排名并制造干扰。后续应单独补官方资料题目、按来源分层标注，再比较混合检索；上述数字只作为
+首轮混合语料基线，不与 31 篇个人笔记的旧结果直接混报。
 
 按类别拆（rewrite off + rerank on）：
 
@@ -324,9 +387,12 @@ knowledge_base/
 ├─ configs/                实验配置（v2_tier1.json）
 ├─ eval/                   评测集、gold 解析、跑批脚本、结果 CSV
 ├─ bench/                  分段耗时探针 + 基线落档
-├─ tests/                  38 项离线断言（零 API 调用）
+├─ tests/                  43 项离线断言（零 API 调用）
 ├─ tools/make_corpus.py    从个人笔记生成冻结语料快照
 ├─ kb_corpus.manifest.json 语料清单（路径 + sha256 + 字符数，无内容）
+├─ configs/official_sources.json 版本固定的官方来源目录
+├─ tools/make_official_corpus.py 官方资料冻结器（正文只落本机）
 ├─ evaluator_demo.py       旧版评测（只统计答案关键词覆盖，已被 eval/ 取代）
+├─ official_corpus.manifest.json 官方快照清单（生成后出现，不含正文）
 └─ kb_store/               向量库（自动生成，gitignore）
 ```

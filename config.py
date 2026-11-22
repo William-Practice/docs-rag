@@ -56,6 +56,8 @@ class RAGConfig:
     # 遇到 markdown 标题强制收尾，保证一块只属一个小节（见 loader._blocks 注释）
     heading_aware: bool = True
     # —— 检索（影响索引的只有 embed_*）——
+    # vector 保持历史默认；bm25 只走本地稀疏检索；hybrid 用两路排名做 RRF。
+    retrieval_mode: str = "vector"
     recall_k: int = 10
     rerank_top_n: int = 3
     embed_model: str = "embedding-2"
@@ -141,6 +143,7 @@ def add_config_args(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
     g.add_argument("--heading-aware", dest="heading_aware", action="store_true", default=None)
     g.add_argument("--no-heading-aware", dest="heading_aware", action="store_false")
     g.add_argument("--recall-k", type=int)
+    g.add_argument("--retrieval-mode", choices=["vector", "bm25", "hybrid"])
     g.add_argument("--rerank-top-n", type=int)
     g.add_argument("--rerank-model")
     g.add_argument("--llm-model")
@@ -160,6 +163,7 @@ def config_from_args(args, base: RAGConfig = DEFAULT_CONFIG) -> RAGConfig:
         "chunk_size": "chunk_size", "chunk_overlap": "chunk_overlap",
         "heading_aware": "heading_aware",
         "recall_k": "recall_k", "rerank_top_n": "rerank_top_n",
+        "retrieval_mode": "retrieval_mode",
         "rerank_model": "rerank_model", "llm_model": "llm_model",
         "temperature": "temperature", "kb_name": "kb_name",
         "docs_dir": "docs_dir", "persist_dir": "persist_dir",
@@ -177,6 +181,7 @@ def require_api_key():
 if __name__ == "__main__":
     cfg = DEFAULT_CONFIG
     print(f"chunk_size   = {cfg.chunk_size}  overlap = {cfg.chunk_overlap}")
+    print(f"retrieval    = {cfg.retrieval_mode}")
     print(f"recall_k     = {cfg.recall_k}   rerank_top_n = {cfg.rerank_top_n}")
     print(f"embed_model  = {cfg.embed_model} ({cfg.embed_dim} 维)")
     print(f"rerank_model = {cfg.rerank_model}")

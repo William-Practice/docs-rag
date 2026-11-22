@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "frozen_at": "2026-11-18 18:41:32 +0800",
+  "catalog_sha256": "84b0b9f3a799871f9536d01e547aff4065decee36db9fe3d64d0538a3253a735",
+  "output_root": "kb_corpus/official",
+  "totals": {
+    "files": 17,
+    "chars": 641171
+  },
+  "per_topic": {
+    "kafka": {
+      "files": 2,
+      "chars": 129129
+    },
+    "flink": {
+      "files": 4,
+      "chars": 57480
+    },
+    "spark": {
+      "files": 4,
+      "chars": 203101
+    },
+    "hadoop": {
+      "files": 3,
+      "chars": 96765
+    },
+    "zookeeper": {
+      "files": 2,
+      "chars": 146666
+    },
+    "llm-dev": {
+      "files": 2,
+      "chars": 8030
+    }
+  },
+  "sources": [
+    {
+      "id": "kafka-design",
+      "topic": "kafka",
+      "title": "Kafka Design",
+      "project": "Apache Kafka",
+      "revision": "4.4.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/kafka/4.4.0/docs/design/design.md",
+      "path": "official/kafka/kafka-design.md",
+      "raw_sha256": "60410c9c0e3b9f031a5da5b7241b0114345fdec15c72c6908d9e89424b8c6e6c",
+      "sha256": "6598c709ea055acb97211134223f139b4129a3951dae9c16f94b77660b79b635",
+      "chars": 77294,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "kafka-basic-operations",
+      "topic": "kafka",
+      "title": "Basic Kafka Operations",
+      "project": "Apache Kafka",
+      "revision": "4.4.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/kafka/4.4.0/docs/operations/basic-kafka-operations.md",
+      "path": "official/kafka/kafka-basic-operations.md",
+      "raw_sha256": "81b2b59617362660383f86e2089cfacea95d79ec9efda9c42584c93c214e7864",
+      "sha256": "2322f379f66797d0c3554efa235778f17d4297296e9bae4317bab2f05d7cc09b",
+      "chars": 51835,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "flink-stateful-stream-processing",
+      "topic": "flink",
+      "title": "Stateful Stream Processing",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/concepts/stateful-stream-processing.md",
+      "path": "official/flink/flink-stateful-stream-processing.md",
+      "raw_sha256": "9bc58315214d5ea6a0cb0ca26616a526ae6add364a365299a808090422f6496e",
+      "sha256": "a86cb5002842e74c7e0e74c9808f45701c4b242c26084f8d5f6f75e986511766",
+      "chars": 17917,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "flink-event-time",
+      "topic": "flink",
+      "title": "Timely Stream Processing",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/concepts/time.md",
+      "path": "official/flink/flink-event-time.md",
+      "raw_sha256": "8b22e5d55fd512d3419dfad0be0443f8341d58695686c6989914dbe855f1729f",
+      "sha256": "ef7384aecb8c3d5f49b3725f930e5f6088d1527c34ca5de334d7753872376ca7",
+      "chars": 10608,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "flink-dynamic-tables",
+      "topic": "flink",
+      "title": "Dynamic Tables",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/dev/table/concepts/dynamic_tables.md",
+      "path": "official/flink/flink-dynamic-tables.md",
+      "raw_sha256": "bd6249358ac6cd57c5d5fa77e305d7af07dd774c35c4807e795a0371630f1695",
+      "sha256": "0f958ad2553988351a7b133b49638bd9572bdf8155a72b7a0de4545d50c88903",
+      "chars": 991,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "flink-configuration",
+      "topic": "flink",
+      "title": "Flink Configuration",
+      "project": "Apache Flink",
+      "revision": "release-2.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/flink/release-2.3.0/docs/content/docs/deployment/config.md",
+      "path": "official/flink/flink-configuration.md",
+      "raw_sha256": "e5b23bcf591c2251d699ef9c38a8db3caa153f0be5e5fc08570350082d11990c",
+      "sha256": "44a581ff274c2bf3d4b050abfd666fce5077fcba81d5a35ab05ee5d8b32220cc",
+      "chars": 27964,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "spark-submit",
+      "topic": "spark",
+      "title": "Submitting Applications",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/submitting-applications.md",
+      "path": "official/spark/spark-submit.md",
+      "raw_sha256": "7f303059848d1db99aa21a6f169906c1df257ddaf9aa5f759dc089413417be8a",
+      "sha256": "8e0b29663cfb11f9803d2609bac5655d1f6fb4afe75327ac8af460812ecae9c1",
+      "chars": 12343,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 2,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "spark-jdbc",
+      "topic": "spark",
+      "title": "JDBC Data Source",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/sql-data-sources-jdbc.md",
+      "path": "official/spark/spark-jdbc.md",
+      "raw_sha256": "8eca2b08a28751d848af269d48d0a2be1aad91ff3e574b47e681172c0b22311f",
+      "sha256": "6bb5d2c3fdc4422de6181c82269651996b538c87c502b3b79bdf5099331dc194",
+      "chars": 61496,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 4,
+        "secret": 1,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "spark-hive-tables",
+      "topic": "spark",
+      "title": "Hive Tables",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/apache/spark/v4.3.0/docs/sql-data-sources-hive-tables.md",
+      "path": "official/spark/spark-hive-tables.md",
+      "raw_sha256": "dbd811b32f41c00087570b46f4467da5580938b307b9205afcdda8f7310850a8",
+      "sha256": "815bd8abf5086df08a19440ceb113fe143ab271f84ade941eff25781f67fe5eb",
+      "chars": 9677,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "spark-structured-streaming",
+      "topic": "spark",
+      "title": "Structured Streaming Programming Guide",
+      "project": "Apache Spark",
+      "revision": "v4.3.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://spark.apache.org/docs/4.3.0/streaming/apis-on-dataframes-and-datasets.html",
+      "path": "official/spark/spark-structured-streaming.md",
+      "raw_sha256": "147597ec97441dac1b4d6297acba7a39ed71918cb51b88f018c6fe603a7059ed",
+      "sha256": "730a469a7d529d8d498f368be4bb270316b5e8d52c664cc0ba24f67af0cc85a2",
+      "chars": 119585,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "hadoop-cluster-setup",
+      "topic": "hadoop",
+      "title": "Cluster Setup",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-common/ClusterSetup.html",
+      "path": "official/hadoop/hadoop-cluster-setup.md",
+      "raw_sha256": "fd3397e0ada8f8e245cf8de38f8f5df9a86912c1b8bf1ea3054f75c4f8542519",
+      "sha256": "7c514e4b6ce715e06d43055c39f5f0c69ff9360c682a9e3800dbc88334fd6915",
+      "chars": 24161,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "hadoop-single-cluster",
+      "topic": "hadoop",
+      "title": "Single Node Setup",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-common/SingleCluster.html",
+      "path": "official/hadoop/hadoop-single-cluster.md",
+      "raw_sha256": "6ae8fda5705e6cebc0cbdefb7f0df3ef0dc295ed6186e77dd92c15383bb45d58",
+      "sha256": "0ee3608036b4e40c16c623d4eda27e4ed6b0977012149a9b11bbb359b0147bac",
+      "chars": 10731,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "hadoop-mapreduce-tutorial",
+      "topic": "hadoop",
+      "title": "MapReduce Tutorial",
+      "project": "Apache Hadoop",
+      "revision": "rel/release-3.5.0",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-mapreduce-client/hadoop-mapreduce-client-core/MapReduceTutorial.html",
+      "path": "official/hadoop/hadoop-mapreduce-tutorial.md",
+      "raw_sha256": "991593960058cda68713eb79503ac4ad58ac48507710478deb79779c9156d99e",
+      "sha256": "3257a7e18628444e089b0392bdc7f156424ecd51cd6d3280c3cc13143c082ff1",
+      "chars": 61873,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 1,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "zookeeper-admin",
+      "topic": "zookeeper",
+      "title": "ZooKeeper Administrator's Guide",
+      "project": "Apache ZooKeeper",
+      "revision": "release-3.9.7",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://zookeeper.apache.org/doc/r3.9.7/zookeeperAdmin.html",
+      "path": "official/zookeeper/zookeeper-admin.md",
+      "raw_sha256": "34462830d46d64115137eb4e1be61b69b0b8b2fb15eca3f5e909aa81b6c2b2fb",
+      "sha256": "51a898a39977c3fab9646b4b6293a32b6f216bb067f5c3ad898ac0e397def7df",
+      "chars": 136456,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 39,
+        "secret": 0,
+        "private_key": 2
+      }
+    },
+    {
+      "id": "zookeeper-started",
+      "topic": "zookeeper",
+      "title": "Getting Started with ZooKeeper",
+      "project": "Apache ZooKeeper",
+      "revision": "release-3.9.7",
+      "license": "Apache-2.0",
+      "format": "html",
+      "url": "https://zookeeper.apache.org/doc/r3.9.7/zookeeperStarted.html",
+      "path": "official/zookeeper/zookeeper-started.md",
+      "raw_sha256": "287e839aba05ce6eb1c9af4fbbc48975860f4678430f81e737129f2a9b578898",
+      "sha256": "1f529c64665533d4864d5948f4ee89e5228956c971cfab9bc0f848c36245a9dd",
+      "chars": 10210,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "mcp-specification",
+      "topic": "llm-dev",
+      "title": "Model Context Protocol Specification",
+      "project": "Model Context Protocol",
+      "revision": "2026-07-28",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/2026-07-28/docs/specification/2026-07-28/index.mdx",
+      "path": "official/llm-dev/mcp-specification.md",
+      "raw_sha256": "08d7378342e2ff34a68690007ccf5761ad4de6debe27761be2caa67162973ec6",
+      "sha256": "70599783c4bca78750b61f58f76f40eace406250923037c16b28dab37c7af893",
+      "chars": 5398,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    },
+    {
+      "id": "peft-lora",
+      "topic": "llm-dev",
+      "title": "PEFT LoRA Reference",
+      "project": "Hugging Face PEFT",
+      "revision": "v0.18.1",
+      "license": "Apache-2.0",
+      "url": "https://raw.githubusercontent.com/huggingface/peft/v0.18.1/docs/source/package_reference/lora.md",
+      "path": "official/llm-dev/peft-lora.md",
+      "raw_sha256": "aace3909fabbac8985d2107f57080a40f1ef0597935d43e1bcc3d7167e16b614",
+      "sha256": "b88567a19911b7701fec9e6a37c640e6e6d500aa70663b3eb4a6ad7aba90cc19",
+      "chars": 2632,
+      "sensitive_term_counts": {
+        "api_key": 0,
+        "password": 0,
+        "secret": 0,
+        "private_key": 0
+      }
+    }
+  ]
+}
