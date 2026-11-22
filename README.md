@@ -230,7 +230,8 @@ python tests/test_official_corpus.py # catalog、MDX 清洗、manifest（mock �
 | hybrid，rewrite off + rerank on | 50 | 8 | 0.850 | 0.933 | 0.715 | 1.420 | 1.551 | 0.706 |
 
 明细保存在 `eval/results/hybrid_r10_t3.csv` 和 `eval/results/hybrid_r50_t8.csv`（目录被 gitignore，
-只作为本机跑批证据）。`r10/t3` 相对原默认配置的跨文档覆盖从 `0.235` 提到 `0.353`；
+只作为本机跑批证据）；汇总行已并入受版本管理的 `eval/results/summary.csv`（tag 为
+`hybrid_r10_t3` / `hybrid_r50_t8`，hit/MRR 由上述两份明细逐题复算，P50/P95 取自该轮控制台输出）。`r10/t3` 相对原默认配置的跨文档覆盖从 `0.235` 提到 `0.353`；
 放大到 `r50/t8` 后覆盖为 `0.706`，与向量-only 的同口径结果持平，说明这时主要杠杆仍是候选池、最终条数与 rerank。
 
 **官方混合语料首轮实跑（2026-11-17）：**
