@@ -19,15 +19,19 @@
 | Rerank 是真收益，且让跨文档题翻倍 | MRR `0.433 → 0.589`（+0.156）；**跨文档全目标覆盖 `0.118 → 0.235`**；代价 `+0.42 s` | 同上 |
 | **跨文档题：候选池与最终条数要一起放大** | 全目标覆盖 `0.235 → 0.706`（recall_k 10→50、top_n 3→8），代价 p50 `0.72 → 1.43 s` | 同上 |
 | **覆盖的分水岭在 rerank** | 同样 r50/t8，关掉 rerank 覆盖回落到 `0.235`——余弦顺序永远把第二处事实压到第 12–50 名 | 同上 |
-| **向量检索层不值得优化** | 531 块本地余弦扫描 32 ms = 全链路 **0.6%** | `bench/probe_baseline.py` |
+| ~~向量检索层不值得优化~~（后被推翻） | 531 块本地余弦扫描 32 ms = 全链路 **0.6%** | `bench/probe_baseline.py` |
+| **语料涨到 2,311 块后，向量扫描变成 18.2%** | 0.147 s / 0.809 s；numpy 矩阵化后 0.005 s，**P50 0.809 → 0.624 s（−23%）**，指标逐位不变 | `eval/results/summary.csv` 的 `mixed_r10_t3` vs `mixed_r10_t3_numpy` |
 | 生成是唯一的大头 | 占全链路 **67.1%**，吞吐 128 字符/秒 | 同上 |
 
 两条当时很反直觉、后来被数据推着改主意的：
 
 - 一开始判断"`glm-4v-flash` 是视觉模型、拿来做文本生成是选型错误，换 `glm-4-flash` 会更快"。
   实测 `glm-4-flash` 只有 **35 字符/秒**，是 `glm-4v-flash`（128 字符/秒）的 27% —— **选它是对的，但原代码没写清楚理由**。
-- 一开始打算给向量检索加 `npy` 存盘和 numpy 矩阵化。测完发现这一层占 0.1%，
-  做完最多省 4 毫秒 —— **取消**。
+- 一开始打算给向量检索加 `npy` 存盘和 numpy 矩阵化。531 块时测出这一层只占 0.1%，
+  做完最多省 4 毫秒 —— 当时**取消**了。语料换成 48 篇 / 2,311 块后同一层涨到 **18.2%**
+  （0.147 s），于是把它做了回来：行归一化矩阵存 `kb_store/<kb_name>.vec.npy`，
+  检索走 mmap + 一次矩阵乘，扫描 0.147 s → **0.005 s**，全链路 P50 −23%，指标逐位不变。
+  （numpy 可选：没装就自动退回纯 Python 循环，结果相同只是慢。）
 
 > 优化的第一件事是确认瓶颈在哪，不是先把热门技术堆上去。
 
@@ -116,15 +120,17 @@ $KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py
 > `kb_store/notes_v2.json` 也已经是这一版。531 块那一版只能用不含 `official/` 的临时快照重建；
 > 上表 0.833/0.667/0.589 等数字属于 531 块口径，不与下面的混合语料数字横比。
 
-混合语料也有独立索引 `configs/official_mix.json`（`kb_name` 不同，索引文件分开保存）。
-注意：自 2026-11-18 `official/` 落入 `kb_corpus/` 之后，它与 `v2_tier1.json` 的**语料已相同**，
-两者只差持久化文件名，跑分组实验时不要当成两个语料口径：
+**只有一个语料口径。** 2026-11-18 `official/` 落入 `kb_corpus/` 之后，之前的
+`configs/official_mix.json` 与 `v2_tier1.json` 指向的语料完全相同（48 篇 / 2,311 块），
+只差持久化文件名，属于重复配置，已在 2026-11-22 删除。现在统一用：
 
 ```bash
-python loader.py --config configs/official_mix.json
-python eval/run_eval.py --config configs/official_mix.json --no-rewrite \
-    --retrieval-mode hybrid --tag official_mix
+python loader.py --config configs/v2_tier1.json          # kb_name=notes_v2
+python eval/run_eval.py --config configs/v2_tier1.json --no-rewrite \
+    --retrieval-mode hybrid --tag <tag>
 ```
+
+历史 `official_mix*` 结果行里的 tag 保留原名，便于对照，但它们与 `notes_v2` 跑的是同一份语料。
 
 ---
 
@@ -245,7 +251,8 @@ python tests/test_official_corpus.py # catalog、MDX 清洗、manifest（mock �
 **官方混合语料首轮实跑（2026-11-17）：**
 
 官方快照为 17 篇 / 641,171 字符；与 31 篇个人笔记合并后为 48 文件 / 809,137 字符 / 2,311 块，
-使用独立索引 `official_mix.json`。在原 60 题（gold 仍主要指向个人笔记）上：
+使用当时的 `official_mix.json`（现已删除，与 `v2_tier1.json` 同语料）。在原 60 题
+（gold 仍主要指向个人笔记）上：
 
 | 配置 | hit@10 | 最终 hit@3 | MRR@3 | 跨文档全目标覆盖 | P50(s) |
 |---|---:|---:|---:|---:|---:|

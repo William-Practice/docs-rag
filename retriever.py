@@ -13,6 +13,7 @@ P1 改造（2026-11-08）
 
 import json
 import math
+import os
 import re
 import urllib.request
 import warnings
@@ -21,6 +22,11 @@ from collections import Counter, defaultdict
 from config import *                      # RERANK_URL / LLM_API_KEY / 旧常量名
 from config import DEFAULT_CONFIG, RAGConfig
 from embedding_utils import embed, cosine_similarity
+
+try:                                     # numpy 只是加速层：缺失时退回纯 Python 循环
+    import numpy as _np
+except ImportError:                      # pragma: no cover
+    _np = None
 
 
 # 不引入 jieba 等运行时依赖：ASCII 技术标识符按整体匹配，中文同时保留
@@ -110,9 +116,72 @@ def _bm25_index(kb: dict) -> _BM25Index:
     return cached[1]
 
 
+_MAT_CACHE: dict[int, tuple[dict, "_np.ndarray"]] = {}
+
+
+def _matrix_path(kb: dict) -> str | None:
+    """向量矩阵缓存文件；索引里没写就按 kb_name 约定推导。"""
+    meta = kb.get("meta") or {}
+    cfg = meta.get("config") or {}
+    persist_dir, kb_name = cfg.get("persist_dir"), cfg.get("kb_name")
+    if not persist_dir or not kb_name:
+        return None
+    return os.path.join(persist_dir, meta.get("vector_matrix") or f"{kb_name}.vec.npy")
+
+
+def _vector_matrix(kb: dict | None, chunks: list[dict]):
+    """行归一化后的 (n_chunks, dim) 矩阵。取不到就返回 None，调用方退回纯 Python。"""
+    if _np is None or kb is None or not chunks or "vec" not in chunks[0]:
+        return None
+    hit = _MAT_CACHE.get(id(kb))
+    if hit is not None and hit[0] is kb and hit[1].shape[0] == len(chunks):
+        return hit[1]
+
+    dim = len(chunks[0]["vec"])
+    path = _matrix_path(kb)
+    mat = None
+    if path and os.path.exists(path):
+        try:
+            loaded = _np.load(path, mmap_mode="r")
+            if loaded.shape == (len(chunks), dim):
+                mat = _np.asarray(loaded, dtype=_np.float32)
+        except (OSError, ValueError):
+            mat = None
+    if mat is None:
+        mat = _np.asarray([c["vec"] for c in chunks], dtype=_np.float32)
+        norms = _np.linalg.norm(mat, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        mat = mat / norms
+        if path:
+            try:
+                _np.save(path, mat)
+            except OSError:
+                pass
+
+    if len(_MAT_CACHE) > 4:              # 只留最近几个库，避免评测脚本反复换配置时涨内存
+        _MAT_CACHE.clear()
+    _MAT_CACHE[id(kb)] = (kb, mat)
+    return mat
+
+
 def _vector_rank(query: str, chunks: list[dict], q_vec: list[float] | None = None,
-                 top_n: int | None = None) -> list[tuple[int, float]]:
+                 top_n: int | None = None, kb: dict | None = None) -> list[tuple[int, float]]:
     q_vec = embed(query) if q_vec is None else q_vec
+    mat = _vector_matrix(kb, chunks)
+    if mat is not None:
+        q = _np.asarray(q_vec, dtype=_np.float32)
+        qn = float(_np.linalg.norm(q)) or 1.0
+        # cosine_similarity 把 [-1,1] 线性映射到 [0,1]，这里保持同一量纲，分数可比
+        scores = (mat @ (q / qn) + 1.0) / 2.0
+        n = len(scores)
+        k = n if top_n is None else min(top_n, n)
+        if k < n:
+            cand = _np.argpartition(-scores, k - 1)[:k]
+        else:
+            cand = _np.arange(n)
+        # 与原实现同序：分数降序，同分按下标升序
+        order = cand[_np.lexsort((cand, -scores[cand]))]
+        return [(int(i), float(scores[i])) for i in order]
     scored = [(i, cosine_similarity(q_vec, c["vec"])) for i, c in enumerate(chunks)]
     scored.sort(key=lambda x: (-x[1], x[0]))
     return scored[:min(top_n, len(scored))] if top_n is not None else scored
@@ -123,7 +192,7 @@ def _rank_indices(query: str, chunks: list[dict], mode: str = "vector",
                   q_vec: list[float] | None = None, rrf_k: int = 60) -> list[tuple[int, float]]:
     """返回 (chunk 下标, 召回分)，供 search 和离线评测共用。"""
     if mode == "vector":
-        return _vector_rank(query, chunks, q_vec=q_vec, top_n=top_n)
+        return _vector_rank(query, chunks, q_vec=q_vec, top_n=top_n, kb=kb)
     if mode == "bm25":
         if kb is None:
             kb = {"chunks": chunks}
@@ -132,7 +201,7 @@ def _rank_indices(query: str, chunks: list[dict], mode: str = "vector",
         raise ValueError(f"未知 retrieval_mode={mode!r}，可用 vector/bm25/hybrid")
 
     limit = min(top_n or len(chunks), len(chunks))
-    vector = _vector_rank(query, chunks, q_vec=q_vec, top_n=limit)
+    vector = _vector_rank(query, chunks, q_vec=q_vec, top_n=limit, kb=kb)
     if kb is None:
         kb = {"chunks": chunks}
     sparse = _bm25_index(kb).rank(query, limit)

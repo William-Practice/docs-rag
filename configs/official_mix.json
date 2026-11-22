@@ -1,9 +1,0 @@
-{
-  "_comment": "个人工程笔记 + 版本固定官方资料；独立索引，不覆盖 notes_v2.json。",
-  "docs_dir": "/data/Projects/GLMModelsDemo/knowledge_base/kb_corpus",
-  "kb_name": "official_mix",
-  "chunk_size": 500,
-  "chunk_overlap": 50,
-  "recall_k": 10,
-  "rerank_top_n": 3
-}
