@@ -395,7 +395,6 @@ knowledge_base/
 ├─ kb_corpus.manifest.json 语料清单（路径 + sha256 + 字符数，无内容）
 ├─ configs/official_sources.json 版本固定的官方来源目录
 ├─ tools/make_official_corpus.py 官方资料冻结器（正文只落本机）
-├─ evaluator_demo.py       旧版评测（只统计答案关键词覆盖，已被 eval/ 取代）
 ├─ official_corpus.manifest.json 官方快照清单（生成后出现，不含正文）
 └─ kb_store/               向量库（自动生成，gitignore）
 ```

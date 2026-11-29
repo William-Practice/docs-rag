@@ -67,7 +67,7 @@ def main():
     p = argparse.ArgumentParser(description="RAG 各阶段耗时基线探针")
     add_config_args(p)
     p.add_argument("--queries", type=int, default=5, help="抽样题数")
-    p.add_argument("--eval-set", default=os.path.join(_KB, "eval_set.json"))
+    p.add_argument("--eval-set", default=os.path.join(_KB, "eval/eval_set_v2.json"))
     p.add_argument("--out", default=None, help="结果 JSON 路径")
     p.add_argument("--dry-run", action="store_true",
                    help="只测本地检索（离线，不调 API）")
