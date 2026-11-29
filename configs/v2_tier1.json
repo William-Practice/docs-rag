@@ -1,6 +1,6 @@
 {
   "_comment": "kb_corpus 全量快照。docs_dir 是递归的，自 2026-11-18 起 kb_corpus/official/（17 篇官方资料）也在此目录内，故本配置实际语料为 48 篇 / 2,311 块；31 篇 / 531 块那一版只能拿不含 official/ 的临时快照复现。",
-  "docs_dir": "/data/Projects/GLMModelsDemo/knowledge_base/kb_corpus",
+  "docs_dir": "kb_corpus",
   "kb_name": "notes_v2",
   "chunk_size": 500,
   "chunk_overlap": 50,

@@ -19,6 +19,7 @@ eval/results/*
 # AI 协作指令文件（本地配置，不入库）
 AGENT.md
 CLAUDE.md
-CLAUDE.MD
 HARNESS.MD
 
+# bench 基线落档（本机跑批证据，不入库）
+bench/baseline-*.json
