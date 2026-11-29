@@ -40,16 +40,23 @@
 
 ---
 
+## 环境要求
+
+- Python 3.10+（代码使用了 `str | None`、`list[str]` 等 PEP 604/585 注解）
+- 依赖：见 `requirements.txt`
+
 ## 快速开始
 
-```bash
-pip install fastapi uvicorn
+# Debian / Ubuntu：若 python 命令不存在，先装别名包
+sudo apt install python-is-python3
+
+pip install -r requirements.txt
 export ZHIPU_API_KEY='你的 key'
 
-python loader.py --config configs/v2_tier1.json                            # 建库
-python eval/run_eval.py --config configs/v2_tier1.json --tag baseline      # 60 题评测
-python -m uvicorn api:app --port 8000                                      # 起服务
-```
+python loader.py --config configs/v2_tier1.json
+python eval/run_eval.py --config configs/v2_tier1.json --tag baseline
+python -m uvicorn api:app --port 8000
+
 
 **离线自检（不花一分钱额度，43 项断言）：**
 
