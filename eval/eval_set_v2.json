@@ -1,5 +1,5 @@
 {
-  "_comment": "试点批次 60 题。gold = 章节限定 + 锚点共现（eval/resolve_gold.py 解析），不靠人眼在 457 块里挑。",
+  "_comment": "试点批次 60 题。gold = 章节限定 + 锚点共现（eval/resolve_gold.py 解析），不靠人眼在索引块里挑。",
   "_schema": {
     "section": "必须出现在 chunk.section 里的字符串（来自 loader 的元信息）",
     "anchors": "必须出现在 chunk.text 里的字符串，全部命中",
