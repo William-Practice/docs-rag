@@ -25,7 +25,6 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _KB = os.path.dirname(_HERE)
 sys.path.insert(0, _KB)
-sys.path.insert(0, os.path.dirname(_KB))
 
 from config import DEFAULT_CONFIG, add_config_args, config_from_args  # noqa: E402
 

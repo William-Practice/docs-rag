@@ -10,16 +10,9 @@ P0 改造（2026-11-06）
 """
 
 import os
-import sys
 import json
 import argparse
 from dataclasses import dataclass, replace as _dc_replace, asdict, fields
-
-
-# 让 knowledge_base/ 能 import 上层项目模块（embedding_utils 等）
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, _PROJECT_ROOT)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 

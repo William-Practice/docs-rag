@@ -26,8 +26,8 @@ import tempfile
 os.environ.setdefault("ZHIPU_API_KEY", "stub-for-offline-test")
 
 _KB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, _KB)
-sys.path.insert(0, os.path.dirname(_KB))   # embedding_utils.py 在项目根
+if _KB not in sys.path:
+    sys.path.insert(0, _KB)
 
 import embedding_utils  # noqa: E402
 
