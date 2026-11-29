@@ -2,7 +2,7 @@
 api.py — ⑤ 服务层：FastAPI 把「重写 → 检索 → 生成」变成 HTTP 接口
 
 启动（在 knowledge_base/ 目录下）：
-    /data/Projects/GLMModelsDemo/helloGLM/bin/python -m uvicorn api:app --reload --port 8000
+    python -m uvicorn api:app --reload --port 8000
 
 浏览器打开 http://localhost:8000/docs 看接口文档
 """

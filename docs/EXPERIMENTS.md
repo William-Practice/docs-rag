@@ -73,9 +73,9 @@ Spark Structured Streaming 使用 Spark 官方 4.3.0 文档站页面，因为该
 网络可用时，用下面的命令冻结官方资料并生成哈希清单：
 
 ```bash
-KB=/data/Projects/GLMModelsDemo/knowledge_base
-$KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py --validate-only
-$KB/../helloGLM/bin/python $KB/tools/make_official_corpus.py
+python tools/make_official_corpus.py --validate-only
+python tools/make_official_corpus.py
+
 ```
 
 输出的 `official_corpus.manifest.json` 只包含 URL、revision、原文/规范化文本 sha256、字符数
