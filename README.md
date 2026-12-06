@@ -1,6 +1,6 @@
 # 个人笔记 RAG 检索系统
 
-> 31 篇个人工程笔记 + 17 篇版本固定官方资料 / 809,137 字符 / 2,311 块（个人笔记单独口径 531 块）
+> 31 篇个人工程笔记 + 17 篇版本固定官方资料 / 809,137 字符 / 2,311 块（chunk 500）；实验口径切到 chunk 1000 后为 **1,264 块**（`configs/v2_tier1_c1000.json`，语料未变、`corpus_fp` 相同）
 > 5 层架构，纯 HTTP 调模型，带可复现的检索评测与消融。
 
 这不是一个"我搭了个 RAG"的 demo，而是一个**能证伪自己的检索实验平台**——下面每条结论都有对应的跑批脚本、落盘结果和重跑次数。
@@ -20,12 +20,13 @@
 | 覆盖的分水岭在 rerank | 同 r50/t8 关掉 rerank 回落 `0.235`——余弦顺序把第二处事实压到第 12–50 名 |
 | 语料涨到 2,311 块后向量层成瓶颈 | 占比 `0.6% → 18.2%`；numpy 化后 P50 `0.809 → 0.624 s`（−23%），指标逐位不变 |
 | 生成是唯一大头 | 占全链路 `67.1%` |
+| 端到端（c1000 / t10 / grounded / glm-4-air） | ctx 全中 `0.933`、锚点 `0.975`、答案技术词支持率 `0.994`、伪引用 `0`、答案中位 `529` 字、生成 p50 `2.92 s`、总 p50 `4.63 s` |
 
 ---
 
 ## 两条被数据推翻的判断
 
-- **以为 `glm-4v-flash` 是选型错误**：实测 `glm-4-flash` 只有 35 字符/秒，是 `glm-4v-flash`（128 字符/秒）的 27%——**选它是对的，只是原代码没写清理由**。
+- **以为 `glm-4v-flash` 是选型错误**（当时只测过 `glm-4-flash`，35 字符/秒，是 `glm-4v-flash` 的 27%，结论是"选它没错"）：12-06 把 `glm-4-air` 放进来重测，60 题生成 p50 `14.77 → 2.84 s`，锚点覆盖与技术记号覆盖不降反升，**旧结论被推翻，默认模型已换成 air**（EXPERIMENTS §9.6）。
 - **以为向量层该先优化**：531 块时只占 0.6%，做完最多省 4 ms，当时取消了；语料涨到 2,311 块后同一层升到 18.2%，于是回来做——行归一化矩阵 + mmap + 一次矩阵乘，扫描 `0.147 → 0.005 s`，P50 −23%，**指标逐位不变**。
 
 > 优化的第一件事是确认瓶颈在哪，不是先把热门技术堆上去。
@@ -53,8 +54,14 @@ sudo apt install python-is-python3
 pip install -r requirements.txt
 export ZHIPU_API_KEY='你的 key'
 
-python loader.py --config configs/v2_tier1.json
-python eval/run_eval.py --config configs/v2_tier1.json --tag baseline
+# 定稿口径：chunk 1000 / hybrid / recall_k 50 / top_n 10 / rerank on / rewrite off
+python loader.py --config configs/v2_tier1_c1000.json
+python eval/run_eval.py --config configs/v2_tier1_c1000.json \
+    --eval-set eval/eval_set_v2_c1000.json --recall-k 50 --top-n 10 --tag c1000_t10
+
+# 端到端生成评测（--eval-set 必填，题集与切分必须配套）
+python eval/run_gen.py --eval-set eval/eval_set_v2_c1000.json \
+    --config configs/v2_tier1_c1000.json --top-n 10 --save-answers --tag gen
 python -m uvicorn api:app --port 8000
 
 

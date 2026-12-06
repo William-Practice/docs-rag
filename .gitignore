@@ -27,3 +27,4 @@ HARNESS.MD
 
 # bench 基线落档（本机跑批证据，不入库）
 bench/baseline-*.json
+*.bak.*
