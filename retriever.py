@@ -189,7 +189,8 @@ def _vector_rank(query: str, chunks: list[dict], q_vec: list[float] | None = Non
 
 def _rank_indices(query: str, chunks: list[dict], mode: str = "vector",
                   top_n: int | None = None, kb: dict | None = None,
-                  q_vec: list[float] | None = None, rrf_k: int = 60) -> list[tuple[int, float]]:
+                  q_vec: list[float] | None = None, rrf_k: int = 60,
+                  rescue_k: int = 0) -> list[tuple[int, float]]:
     """返回 (chunk 下标, 召回分)，供 search 和离线评测共用。"""
     if mode == "vector":
         return _vector_rank(query, chunks, q_vec=q_vec, top_n=top_n, kb=kb)
@@ -201,16 +202,32 @@ def _rank_indices(query: str, chunks: list[dict], mode: str = "vector",
         raise ValueError(f"未知 retrieval_mode={mode!r}，可用 vector/bm25/hybrid")
 
     limit = min(top_n or len(chunks), len(chunks))
-    vector = _vector_rank(query, chunks, q_vec=q_vec, top_n=limit, kb=kb)
+    depth = max(limit, rescue_k)
+    vector = _vector_rank(query, chunks, q_vec=q_vec, top_n=depth, kb=kb)
     if kb is None:
         kb = {"chunks": chunks}
-    sparse = _bm25_index(kb).rank(query, limit)
+    sparse = _bm25_index(kb).rank(query, depth)
     agg: dict[int, float] = defaultdict(float)
     for rank, (i, _) in enumerate(vector, 1):
         agg[i] += 1.0 / (rrf_k + rank)
     for rank, (i, _) in enumerate(sparse, 1):
         agg[i] += 1.0 / (rrf_k + rank)
-    return sorted(agg.items(), key=lambda x: (-x[1], x[0]))[:limit]
+    ordered = sorted(agg.items(), key=lambda x: (-x[1], x[0]))
+
+    # 单路头部直达：RRF 里第 1 名只值 1/(60+1)，敌不过"两路都在 20 名"的块。
+    #
+    # 关键：把它**追加**在 RRF 前 limit 名之后，而不是抢占前面的位置。
+    # 抢占会改写 recall_rank，而 eval 的 hit@10 是拿 recall 前 10 算的 ——
+    # 那样 hit@10 数字就变成"混了一堆 BM25 头部"的另一种排序，跟历史不可比。
+    # 追加则保持 RRF 前 limit 名原样，命中不了的块只是多进了候选池给 rerank 看。
+    if not rescue_k:
+        return ordered[:limit]
+    base = ordered[:limit]
+    base_ids = {i for i, _ in base}
+    head = list(dict.fromkeys([i for i, _ in sparse[:rescue_k]] +
+                              [i for i, _ in vector[:rescue_k]]))
+    extra = [(i, agg.get(i, 0.0)) for i in head if i not in base_ids]
+    return base + extra
 
 
 def recall(query: str, kb: dict, recall_k: int | None = None,
@@ -223,7 +240,7 @@ def recall(query: str, kb: dict, recall_k: int | None = None,
         return []
     mode = retrieval_mode or cfg.retrieval_mode
     scored = _rank_indices(query, chunks, mode=mode, top_n=recall_k,
-                           kb=kb, q_vec=q_vec)
+                           kb=kb, q_vec=q_vec, rescue_k=cfg.rescue_k)
     recalled = []
     for rank, (i, score) in enumerate(scored, 1):
         ch = dict(chunks[i])
@@ -282,7 +299,17 @@ def _rerank(query: str, chunks: list[dict], top_n: int | None = None,
     if len(chunks) <= top_n:
         return [{**c, "rerank_applied": False} for c in chunks]
 
-    raw = _call_rerank_api(query, [c["text"] for c in chunks], top_n, cfg)
+    # 带上下文时给每块补一行 "来源 § 章节"：切分只保 500 字，
+    # 精排看不到"这段出自哪一篇哪一节"，跨文档题里就分不清同名的技术名词。
+    def _passage(c: dict) -> str:
+        if not cfg.rerank_context:
+            return c["text"]
+        head = " ".join(x for x in ((c.get("source") or ""),
+                                    ("§ " + c["section"]) if c.get("section") else "") if x)
+        return f"{head}\n{c['text']}" if head else c["text"]
+
+    passages = [_passage(c) for c in chunks]
+    raw = _call_rerank_api(query, passages, top_n, cfg)
 
     # 同一内容可能出现多次：按出现顺序逐个消费，避免两个结果映射到同一块。
     # 键用「空白归一化」后的文本 —— 实测 rerank-pro 只返回 document 不返回 index，
@@ -291,8 +318,8 @@ def _rerank(query: str, chunks: list[dict], top_n: int | None = None,
         return re.sub(r"\s+", " ", t).strip()
 
     by_text: dict[str, list[int]] = {}
-    for i, c in enumerate(chunks):
-        by_text.setdefault(_key(c["text"]), []).append(i)
+    for i, text in enumerate(passages):
+        by_text.setdefault(_key(text), []).append(i)
 
     out, seen = [], set()
     for item in raw:
@@ -326,6 +353,29 @@ def _rerank(query: str, chunks: list[dict], top_n: int | None = None,
     return out[:top_n]
 
 
+def diversify(cands: list[dict], top_n: int, max_per_source: int = 0) -> list[dict]:
+    """按来源做配额：同一篇最多占 max_per_source 条，超出的顺延给后位。
+
+    跨文档题失败的常见形态不是"召不回"，而是 top_n 被同一篇文档占满，
+    第二个目标所在的另一篇根本没机会出现。0 表示不限制（历史行为）。
+    """
+    if not max_per_source or max_per_source <= 0:
+        return cands[:top_n]
+    kept, overflow, used = [], [], {}
+    for c in cands:
+        src = c.get("source") or ""
+        if used.get(src, 0) < max_per_source:
+            used[src] = used.get(src, 0) + 1
+            kept.append(c)
+        else:
+            overflow.append(c)
+        if len(kept) >= top_n:
+            break
+    if len(kept) < top_n:
+        kept.extend(overflow[:top_n - len(kept)])
+    return kept[:top_n]
+
+
 def search(query: str, kb: dict, recall_k: int | None = None,
            rerank_top_n: int | None = None,
            cfg: RAGConfig = DEFAULT_CONFIG,
@@ -353,8 +403,20 @@ def search(query: str, kb: dict, recall_k: int | None = None,
     recalled = recall(query, kb, recall_k=recall_k, cfg=cfg,
                       retrieval_mode=retrieval_mode)
 
-    # ② Rerank 精排
-    return _rerank(query, recalled, top_n=rerank_top_n, cfg=cfg)
+    # ② Rerank 精排（配额开启时多取一些，才有多样化余地）
+    depth = rerank_top_n * 3 if cfg.max_per_source else rerank_top_n
+    ranked = _rerank(query, recalled, top_n=min(depth, len(recalled)), cfg=cfg)
+
+    # ②' 分数截断：精排分差距过大的块直接丢，避免把别的话题塞进 prompt。
+    # 阈值取相对值而非绝对值 —— rerank-pro 的分数尺度不稳定，相对比例才跨题可用。
+    ratio = getattr(cfg, "min_score_ratio", 0.0) or 0.0
+    if ratio > 0 and ranked:
+        top = ranked[0].get("rerank_score")
+        if top:
+            ranked = [c for c in ranked
+                      if (c.get("rerank_score") or 0.0) >= top * ratio]
+
+    return diversify(ranked, rerank_top_n, cfg.max_per_source)
 
 
 def recall_multi(sub_queries: list[str], kb: dict, recall_k: int | None = None,
@@ -369,7 +431,7 @@ def recall_multi(sub_queries: list[str], kb: dict, recall_k: int | None = None,
     score_by_idx: dict[int, float] = {}
     for sub in sub_queries:
         scored = _rank_indices(sub, chunks, mode=cfg.retrieval_mode,
-                               top_n=recall_k, kb=kb)
+                               top_n=recall_k, kb=kb, rescue_k=cfg.rescue_k)
         lists.append([i for i, _ in scored])
         score_by_idx.update(dict(scored))
 

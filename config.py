@@ -51,16 +51,39 @@ class RAGConfig:
     # —— 检索（影响索引的只有 embed_*）——
     # vector 保持历史默认；bm25 只走本地稀疏检索；hybrid 用两路排名做 RRF。
     retrieval_mode: str = "vector"
-    recall_k: int = 10
-    rerank_top_n: int = 3
+    # 定稿口径是 50：10 条候选池会把跨文档题的第二个目标挡在外面（EXPERIMENTS §9.4）
+    recall_k: int = 50
+    # hybrid 的救援通道：两路各自的前 N 名无条件进池，不参与 RRF 打分。
+    # 原因见 EXPERIMENTS §9：单路头部在 RRF 里只值 1/(k+1)，会被双路中游挤掉。
+    rescue_k: int = 0
+    # 最终条数里同一篇文献最多占几条（0=不限制）。跨文档题常因 top_n 被同一篇占满而漏目标。
+    max_per_source: int = 0
+    # 3 条在精排后结构性不够用（gold 常在第 4–8 名），实测 ctx 1.000→0.250
+    rerank_top_n: int = 10
+    # 送给 rerank 的文本是否带来源与章节前缀。
+    # 500 字切分会把"这段属于哪一节"切丢，精排于是只能按字面打分，
+    # 遇到跨文档题就分不清"讲 Kafka 分区数的段落"和"讲 Flink 并行度的段落"。
+    rerank_context: bool = False
+    # 精排后按分数截断：只留 rerank_score >= 该比例 × 最高分（0=关）。
+    # 起因：Q59 答案把 ZooKeeper datadir、Kafka log.dirs、VirtualBox vboxdrv
+    # 全当成 MCP 起不来的原因 —— top_n=10 里混进了不相干的块，模型照单全收。
+    min_score_ratio: float = 0.0
     embed_model: str = "embedding-2"
     embed_dim: int = 1024
+    # 建库时一次请求送几条。逐块发会打满每分钟配额（1200+ 块直接 429），
+    # 批量把请求数压到 1/16，配合 embed_many 的退避即可稳定建库。
+    embed_batch: int = 16
     # —— 排序 / 生成 ——
     rerank_model: str = "rerank-pro"
-    llm_model: str = "glm-4v-flash"
-    temperature: float = 0.3
-    # off / plain / protected / strict —— 实测 plain 是负收益，见 AGENTS.md §8.2
-    rewrite_mode: str = "plain"
+    # 原默认 glm-4v-flash 是个视觉模型，靠"字符/秒"选出来的；12-06 用 air 重测：
+    # 60 题生成 p50 14.77 → 2.84 s，锚点/技术记号不降反升（EXPERIMENTS §9.6）
+    llm_model: str = "glm-4-air"
+    temperature: float = 0.0
+    max_answer_chars: int = 0
+    # off / plain / protected / strict —— 实测 plain 是负收益且占 69% 时延，默认关
+    rewrite_mode: str = "off"
+    # v1 = 原始"只根据参考资料"；grounded = 要求原样引用命令/路径/主机名，禁止通识补齐
+    prompt_mode: str = "grounded"
     # —— 路径 ——
     kb_name: str = "personal_notes"
     docs_dir: str = os.path.join(_HERE, "docs")
@@ -136,11 +159,20 @@ def add_config_args(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
     g.add_argument("--heading-aware", dest="heading_aware", action="store_true", default=None)
     g.add_argument("--no-heading-aware", dest="heading_aware", action="store_false")
     g.add_argument("--recall-k", type=int)
+    g.add_argument("--rescue-k", type=int, help="hybrid 单路头部直达条数（0=关）")
+    g.add_argument("--max-per-source", type=int, help="最终条数里同篇最多占几条（0=不限）")
     g.add_argument("--retrieval-mode", choices=["vector", "bm25", "hybrid"])
     g.add_argument("--rerank-top-n", type=int)
+    g.add_argument("--min-score-ratio", type=float,
+                   help="精排后只留分数 >= 该比例×最高分 的块（0=关）")
+    g.add_argument("--rerank-context", dest="rerank_context", action="store_true", default=None,
+                   help="rerank 输入带 source/section 前缀")
+    g.add_argument("--no-rerank-context", dest="rerank_context", action="store_false")
     g.add_argument("--rerank-model")
     g.add_argument("--llm-model")
     g.add_argument("--temperature", type=float)
+    g.add_argument("--prompt-mode", choices=["v1", "grounded"])
+    g.add_argument("--max-answer-chars", type=int, help="答案软上限，0=不限")
     g.add_argument("--kb-name")
     g.add_argument("--docs-dir")
     g.add_argument("--persist-dir")
@@ -156,9 +188,13 @@ def config_from_args(args, base: RAGConfig = DEFAULT_CONFIG) -> RAGConfig:
         "chunk_size": "chunk_size", "chunk_overlap": "chunk_overlap",
         "heading_aware": "heading_aware",
         "recall_k": "recall_k", "rerank_top_n": "rerank_top_n",
+        "rescue_k": "rescue_k", "max_per_source": "max_per_source",
+        "rerank_context": "rerank_context",
+        "min_score_ratio": "min_score_ratio",
         "retrieval_mode": "retrieval_mode",
         "rerank_model": "rerank_model", "llm_model": "llm_model",
         "temperature": "temperature", "kb_name": "kb_name",
+        "prompt_mode": "prompt_mode", "max_answer_chars": "max_answer_chars",
         "docs_dir": "docs_dir", "persist_dir": "persist_dir",
     }
     kw = {k: getattr(args, k) for k in pairs if getattr(args, k, None) is not None}

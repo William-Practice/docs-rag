@@ -7,6 +7,7 @@ Embedding 工具集
 import os
 import json
 import math
+import time
 import urllib.request
 import urllib.error
 
@@ -44,9 +45,63 @@ def embed(text: str) -> list[float]:
     return data["data"][0]["embedding"]
 
 
+def embed_many(texts: list[str], batch: int = 16, retries: int = 6,
+               base_delay: float = 3.0, verbose: bool = False,
+               progress=None) -> list[list[float]]:
+    """
+    真批量向量化：一次请求送 batch 条（embedding-2 的 input 支持数组）。
+
+    为什么要真批量：逐块发请求时，一次建库 1200+ 块会在几十秒内打满每分钟配额，
+    直接 429 而整批作废。批量把请求数压到 1/16，并把 429 当常态处理——
+    退避 3/6/12/24/48/96 秒，最多 6 次。乱序与失败都不丢块：以返回的 index 对齐。
+    """
+    if not texts:
+        return []
+    out: list[list[float]] = [None] * len(texts)          # type: ignore[list-item]
+    n_batches = (len(texts) + batch - 1) // batch
+    for bi, start in enumerate(range(0, len(texts), batch), 1):
+        chunk = texts[start:start + batch]
+        delay = base_delay
+        for attempt in range(1, retries + 1):
+            try:
+                body = json.dumps({"model": EMBED_MODEL, "input": chunk}).encode("utf-8")
+                req = urllib.request.Request(
+                    EMBED_URL, data=body,
+                    headers={"Authorization": f"Bearer {_get_api_key()}",
+                             "Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=90) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                got = data["data"]
+                if len(got) != len(chunk):
+                    raise RuntimeError(f"返回条数不符：{len(got)} != {len(chunk)}")
+                for pos, item in enumerate(got):
+                    # 服务端会带 index；缺省时按返回顺序（不能用 list.index，重复文本会取错）
+                    idx = int(item.get("index", pos))
+                    out[start + idx] = item["embedding"]
+                break
+            except Exception as e:                        # noqa: BLE001
+                if attempt == retries:
+                    raise
+                # 429 / 超时 / 网络抖动都重试；其余（鉴权、参数错）也会重试到上限后抛出，
+                # 由其后的 traceback 直接暴露，不在这里吞掉。
+                print(f"  [batch {bi}/{n_batches}] 第 {attempt} 次失败"
+                      f"（{type(e).__name__}: {str(e)[:60]}），{delay:.0f}s 后重试", flush=True)
+                time.sleep(delay)
+                delay = min(delay * 2, 96)
+        if verbose:
+            print(f"  向量化 {min(start + batch, len(texts))}/{len(texts)} 批 {bi}/{n_batches}",
+                  flush=True)
+        if progress:
+            progress(min(start + batch, len(texts)), len(texts))
+    missing = [i for i, v in enumerate(out) if v is None]
+    if missing:
+        raise RuntimeError(f"{len(missing)} 条向量缺失（首条 {missing[0]}）")
+    return out
+
+
 def embed_batch(texts: list[str]) -> list[list[float]]:
-    """批量向量化"""
-    return [embed(t) for t in texts]
+    """兼容旧调用：批量向量化（内部走真批量）"""
+    return embed_many(texts)
 
 
 # ── 相似度 ──────────────────────────────────────────────

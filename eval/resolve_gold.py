@@ -83,7 +83,8 @@ def resolve_one(kb_chunks: list[dict], q: dict) -> tuple[list[int], str]:
 def main():
     ap = argparse.ArgumentParser(description="解析 gold chunk（离线）")
     ap.add_argument("--eval-set", default=os.path.join(_HERE, "eval_set_v2.json"))
-    ap.add_argument("--config", default=os.path.join(_KB, "configs", "v2_tier1.json"))
+    # 默认必须是当前主线口径；用 500 的配置跑 --write 会把 c1000 的 gold 覆盖成 500 的 id
+    ap.add_argument("--config", default=os.path.join(_KB, "configs", "v2_tier1_c1000.json"))
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--show", type=int, default=0)
     args = ap.parse_args()
@@ -128,8 +129,15 @@ def main():
     if args.write:
         data["_resolved_at"] = __import__("time").strftime("%Y-%m-%d %H:%M:%S")
         data["_corpus_fp"] = (kb.get("meta") or {}).get("corpus_fp")
+        # 语料不变、切分变了时 corpus_fp 也一样，必须另存切分签名，run_eval 才能拦住
+        data["_index_signature"] = (kb.get("meta") or {}).get("index_signature")
         with open(args.eval_set, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        # 必须把签名打出来：上次静默写进 None，run_eval 照样报"没记录"
+        s2 = data.get("_index_signature") or {}
+        print(f"  写入签名 chunk={s2.get('chunk_size')}/{s2.get('chunk_overlap')} "
+              f"heading_aware={s2.get('heading_aware')} "
+              f"corpus_fp={data.get('_corpus_fp')}")
         print(f"\n已写回 {args.eval_set}")
     return 0 if bad == 0 else 1
 

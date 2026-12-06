@@ -29,14 +29,19 @@ def missing_terms(question: str, rewritten: str) -> list[str]:
 
 
 def _glm_chat(prompt: str, temperature: float | None = None, model: str | None = None,
-              cfg: RAGConfig = DEFAULT_CONFIG) -> str:
+              cfg: RAGConfig = DEFAULT_CONFIG, max_tokens: int | None = None) -> str:
     temperature = cfg.temperature if temperature is None else temperature
     model = cfg.llm_model if model is None else model
-    body = json.dumps({
+    payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
-    }).encode("utf-8")
+    }
+    # 只给 answer() 用：实测 Q58/Q59 都在 ~2000 字处被 API 硬截断（列到第 33 条），
+    # 说明"长度靠 prompt 请求"没用，必须在协议层截。
+    if max_tokens:
+        payload["max_tokens"] = max_tokens
+    body = json.dumps(payload).encode("utf-8")
 
     req = urllib.request.Request(
         f"{LLM_BASE_URL}chat/completions", data=body,
@@ -153,7 +158,33 @@ def answer(query: str, docs: list[dict],
         for c in docs
     )
 
-    prompt = f"""你是严谨的助教。只根据【参考资料】回答用户问题。
+    mode = (getattr(cfg, "prompt_mode", "v1") or "v1").lower()
+    if mode == "grounded":
+        # 实测（EXPERIMENTS §9.4）：资料里有 ssh-copy-id、myid、数据倾斜实测，
+        # 模型却答成"资源不足/网络瓶颈"式通识。差别不在资料，在这几句约束。
+        maxc = getattr(cfg, "max_answer_chars", 0) or 600
+        prompt = f"""你是严谨的助教，只能用【参考资料】里的内容回答。
+
+【参考资料】
+{context}
+
+【问题】{query}
+
+【作答规则】
+1. 先在资料里找与问题直接对应的段落，答案只讲这些段落里的东西。
+2. 资料里出现的命令、文件路径、配置键、主机名、端口、参数值必须原样引用，
+   不许替换成 user@node_ip、xxx 这类占位符，也不许省略。
+3. 资料只覆盖问题的一部分时，**先把覆盖到的那部分答出来**，再用一句话说明哪部分资料未涉及；
+   不要用"笔记里没提到"开头，更不要因为缺一小块就整段拒答。
+   资料给了某一步却没给这一步的命令时，写"资料未给出该步的命令"，不要拿通识的替代流程顶上
+   （资料说逐节点改 zoo.cfg，就不要编 tar + scp 整目录分发）。
+4. 禁止"以下是一些常见的原因"式罗列；总长 {maxc} 字以内，一句话能说清就一句话。
+5. 资料结论与通行说法不一致时，以资料为准，并说明这是资料里的实测结论。
+6. 答案里不要出现"片段123"这类编号，出处由程序统一附在末尾。
+
+【回答】"""
+    else:
+        prompt = f"""你是严谨的助教。只根据【参考资料】回答用户问题。
 资料中没有的内容，明确说"笔记里没提到"，不要编造。
 
 【参考资料】
@@ -162,7 +193,10 @@ def answer(query: str, docs: list[dict],
 【问题】{query}
 
 【回答】"""
-    ans = _glm_chat(prompt, temperature=cfg.temperature, cfg=cfg)
+    cap = getattr(cfg, "max_answer_chars", 0)
+    # 实测 960 token 出了 1021 字（约 1.06 字/token），原来的 1.6 系数等于没卡
+    mt = int(cap * 1.0) if cap else None
+    ans = _glm_chat(prompt, temperature=cfg.temperature, cfg=cfg, max_tokens=mt)
 
     sources = [{
         "file": c.get("source", "?"),
@@ -172,6 +206,52 @@ def answer(query: str, docs: list[dict],
     } for c in docs]
 
     return ans, sources
+
+
+_HEDGE = ("没提到", "没有提到", "未提及", "无法回答", "资料中没有")
+
+
+def _head_refusal(ans: str, n: int = 120) -> bool:
+    """只看开头 n 字。全文出现"没提到"会把"X 没提到，但 Y 可见"这种半推诿也判成拒答。"""
+    return any(h in ans[:n] for h in _HEDGE)
+
+
+def answer_retry(query: str, docs: list[dict],
+                 cfg: RAGConfig = DEFAULT_CONFIG) -> tuple[str, list[dict], int]:
+    """answer() 的兜底版：开头就拒答时，用同一批资料重问一次"先摘原句再作答"。
+
+    实测（EXPERIMENTS §9.6）：glm-4-air 60 题里 3 题头部拒答（Q44/47/52）。
+    Q44 的 gold 给了 `hdfs dfs -ls /data/student`（诊断表里到底有没有数据），
+    Q52 的 gold 讲了"看趋势不看绝对值"，资料并非无料，只是没有"结论句"，模型就整段拒了。
+    """
+    ans, sources = answer(query, docs, cfg=cfg)
+    if not _head_refusal(ans):
+        return ans, sources, 0
+
+    context = "\n\n".join(
+        f"[{c.get('source', '?')} 片段{c.get('chunk_id', '?')}]\n{c['text']}"
+        for c in docs
+    )
+    maxc = getattr(cfg, "max_answer_chars", 0) or 600
+    prompt = f"""你是严谨的助教，只能用【参考资料】里的内容回答。
+
+【参考资料】
+{context}
+
+【问题】{query}
+
+【做法】
+1. 先逐条摘出资料里与问题**直接相关**的原句，命令、路径、配置键、主机名、数值一律原样抄，不许改写。
+2. 再用这些原句组织答案；资料只解释了一半就答那一半，缺的部分用一句话说明。
+3. 只有当资料里一句相关的话都摘不出来时，才可以写"笔记里没提到"。
+4. 不要在开头下"没提到"的结论；不要输出"片段123"这类编号。
+5. 总长 {maxc} 字以内，禁止"以下是一些常见的原因"式罗列。
+
+【回答】"""
+    ans2 = _glm_chat(prompt, temperature=cfg.temperature, cfg=cfg,
+                     max_tokens=int(maxc) if maxc else None)
+    # 重试仍拒答就取更长的一条：至少没丢掉原来那点内容
+    return (ans2 if len(ans2) > len(ans) else ans), sources, 1
 
 
 def full_answer(question: str, kb: dict,

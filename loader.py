@@ -329,13 +329,18 @@ def build_index(cfg: RAGConfig = DEFAULT_CONFIG, force: bool = False,
                 "chunk_count": len(chunks),
                 "meta": {"corpus_fp": fp, "index_signature": sig, "dry_run": True}}
 
-    # ── 向量化（串行；P1 改真批量）──
-    from embedding_utils import embed  # 延迟导入：dry-run 不需要 API
+    # ── 向量化（真批量：一次请求 embed_batch 条）──
+    from embedding_utils import embed_many  # 延迟导入：dry-run 不需要 API
     t_embed = time.perf_counter()
-    for i, c in enumerate(chunks):
-        c["vec"] = embed(c["text"])
-        if verbose and ((i + 1) % 10 == 0 or i == len(chunks) - 1):
-            print(f"  向量化 {i+1}/{len(chunks)}  ({time.perf_counter()-t_embed:.1f}s)")
+
+    def _tick(done: int, total: int):
+        if verbose:
+            print(f"  向量化 {done}/{total}  ({time.perf_counter()-t_embed:.1f}s)", flush=True)
+
+    vecs = embed_many([c["text"] for c in chunks], batch=cfg.embed_batch,
+                      verbose=False, progress=_tick)
+    for c, v in zip(chunks, vecs):
+        c["vec"] = v
     embed_secs = time.perf_counter() - t_embed
 
     meta = {

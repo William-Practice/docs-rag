@@ -1,0 +1,10 @@
+{
+  "_comment": "仅 chunk_size 消融（1000）：同 48 篇语料，切分更粗。依据：当前 13 块中位 4418 字符≈340 字/块，说明 heading_aware 已经把块切得比 500 更碎；Q17/Q46 这类症状式问法的答案很可能散在相邻块。gold 必须用本配置重解析。",
+  "docs_dir": "kb_corpus",
+  "kb_name": "notes_v2_c1000",
+  "chunk_size": 1000,
+  "chunk_overlap": 100,
+  "recall_k": 50,
+  "rerank_top_n": 10,
+  "retrieval_mode": "hybrid"
+}
