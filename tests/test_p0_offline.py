@@ -41,7 +41,36 @@ def _fake_embed(text: str) -> list[float]:
     return [b / 255.0 for b in h[:16]]
 
 
+def _fake_embed_many(texts, *args, **kwargs):
+    """loader.build_index 走的是 embed_many（函数内延迟导入），必须补这一钩子"""
+    out = []
+    for t in texts:
+        CALLS["n"] += 1
+        h = hashlib.sha256(t.encode("utf-8")).digest()
+        out.append([b / 255.0 for b in h[:16]])
+    cb = kwargs.get("progress")
+    if cb:
+        cb(len(texts), len(texts))
+    return out
+
+
+def _fake_embed_many(texts, *args, **kwargs):
+    """loader.build_index 走的是 embed_many（函数内延迟导入），必须补这一钩子"""
+    out = []
+    for t in texts:
+        CALLS["n"] += 1
+        h = hashlib.sha256(t.encode("utf-8")).digest()
+        out.append([b / 255.0 for b in h[:16]])
+    cb = kwargs.get("progress")
+    if cb:
+        cb(len(texts), len(texts))
+    return out
+
+
 embedding_utils.embed = _fake_embed
+embedding_utils.embed_many = lambda texts, *a, **k: [embedding_utils.embed(t) for t in texts]
+embedding_utils.embed_many = _fake_embed_many
+embedding_utils.embed_many = _fake_embed_many
 
 import config  # noqa: E402
 import loader  # noqa: E402

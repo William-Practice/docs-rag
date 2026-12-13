@@ -22,6 +22,7 @@ eval/results/*
 
 # AI 协作指令文件（本地配置，不入库）
 AGENT.md
+AGENTS.md
 CLAUDE.md
 HARNESS.MD
 
