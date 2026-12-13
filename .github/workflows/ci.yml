@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    name: 离线自检 43 项
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+      - name: 跑离线断言（不调用任何 API）
+        run: |
+          python tests/test_p0_offline.py
+          python tests/test_p1_retriever.py
+          python tests/test_bm25_offline.py
+          python tests/test_official_corpus.py
